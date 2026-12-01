@@ -1,5 +1,3 @@
-import { ShopFrame } from "@/components/site/shop-frame";
-
 export default function BuyingLayout({ children }: { children: React.ReactNode }) {
-  return <ShopFrame>{children}</ShopFrame>;
+  return <div className="min-h-screen bg-white text-ink">{children}</div>;
 }

@@ -20,13 +20,13 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <article>
       <Link href={`/product/${product.slug}`} className="group block">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-studio">
+        <div className="relative aspect-[4/5] bg-white">
           <Image
             src={primary}
             alt={product.name}
             fill
             sizes="(min-width: 1024px) 25vw, 50vw"
-            className={`object-contain p-6 transition duration-500 ${secondary ? "group-hover:opacity-0" : ""}`}
+            className={`object-contain transition duration-500 ${secondary ? "group-hover:opacity-0" : ""}`}
           />
           {secondary ? (
             <Image
@@ -34,7 +34,7 @@ export function ProductCard({ product }: { product: Product }) {
               alt=""
               fill
               sizes="(min-width: 1024px) 25vw, 50vw"
-              className="object-contain p-6 opacity-0 transition duration-500 group-hover:opacity-100"
+              className="object-contain opacity-0 transition duration-500 group-hover:opacity-100"
             />
           ) : null}
         </div>

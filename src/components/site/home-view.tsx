@@ -81,13 +81,13 @@ export function HomeView({ products = getAllProducts() }: { products?: Product[]
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {community.map((product) => (
-            <Link key={product.slug} href={`/product/${product.slug}`} className="overflow-hidden rounded-2xl bg-studio">
+            <Link key={product.slug} href={`/product/${product.slug}`} className="block bg-white">
               <Image
                 src={product.representative.src}
                 alt={product.name}
                 width={product.representative.width}
                 height={product.representative.height}
-                className="aspect-[4/5] w-full object-contain p-6"
+                className="aspect-[4/5] w-full object-contain"
               />
             </Link>
           ))}
@@ -95,7 +95,7 @@ export function HomeView({ products = getAllProducts() }: { products?: Product[]
       </section>
 
       <section className="mx-auto grid max-w-[1440px] gap-4 px-4 py-12 sm:px-6 lg:grid-cols-2">
-        <div className="flex min-h-[28rem] items-end overflow-hidden rounded-3xl bg-studio p-8">
+        <div className="flex min-h-[28rem] items-end bg-white">
           <Image
             src={story.representative.src}
             alt={story.name}

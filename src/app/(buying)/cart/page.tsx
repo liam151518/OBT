@@ -65,16 +65,26 @@ export default function CartPage() {
     setKeep(Boolean(data.active));
   }
 
+  const count = lines.reduce((sum, line) => sum + line.qty, 0);
+
   return (
-    <>
-      <main className="mx-auto grid max-w-[1440px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[1.4fr_0.8fr]">
-        <section className="space-y-4">
-          <h1 className="font-serif text-5xl tracking-tight">Bag</h1>
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-8 sm:px-8 sm:py-12">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <Link href="/shop" className="text-sm underline underline-offset-4">
+            Shop
+          </Link>
+          <h1 className="mt-4 font-serif text-5xl tracking-tight sm:text-6xl">Bag</h1>
+        </div>
+        <p className="tabular-nums text-sm text-ink/60">{count === 0 ? "Empty" : `${count} ${count === 1 ? "piece" : "pieces"}`}</p>
+      </div>
+      <div className="mt-10 grid flex-1 content-start gap-10 lg:grid-cols-[1.4fr_0.8fr]">
+        <section className="space-y-6">
           {keep && percent === 0 ? <p className="rounded-2xl bg-bone px-4 py-3 text-sm">5% to keep this order. It lasts two hours.</p> : null}
           {lines.length === 0 ? <p>Your bag is empty.</p> : null}
           {lines.map((line) => (
-            <article key={line.id} className="flex gap-4 rounded-2xl bg-studio p-4">
-              {line.image ? <img src={line.image} alt="" className="h-24 w-20 object-contain" /> : null}
+            <article key={line.id} className="flex gap-5 border-t border-black/10 pt-6">
+              {line.image ? <img src={line.image} alt="" className="h-36 w-28 bg-white object-contain" /> : null}
               <div className="flex-1">
                 <p>{line.name}</p>
                 <p className="text-sm text-ink/60">
@@ -111,7 +121,7 @@ export default function CartPage() {
             </article>
           ))}
         </section>
-        <aside className="h-fit rounded-3xl bg-bone p-6 lg:sticky lg:top-28">
+        <aside className="h-fit bg-bone p-6 sm:p-8 lg:sticky lg:top-8">
           <p className="text-sm text-ink/70">
             {summary.freeDeliveryRemainingCents > 0
               ? `${formatCents(summary.freeDeliveryRemainingCents)} to free standard delivery`
@@ -158,7 +168,7 @@ export default function CartPage() {
             </button>
           ) : null}
         </aside>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

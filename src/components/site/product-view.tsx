@@ -53,14 +53,14 @@ export function ProductView({ product }: { product: Product }) {
     <main className="bg-white">
       <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-12">
         <div>
-          <div className="relative overflow-hidden rounded-[20px] bg-studio">
+          <div className="relative bg-white">
             <Image
               src={activeImage}
               alt={`${product.name} in ${color}`}
               width={1400}
               height={1750}
               priority
-              className="aspect-[4/5] w-full object-contain p-6 sm:p-10"
+              className="aspect-[4/5] w-full object-contain"
             />
             {images.length > 1 ? (
               <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-1.5">
@@ -83,11 +83,9 @@ export function ProductView({ product }: { product: Product }) {
                   key={src}
                   type="button"
                   onClick={() => setImageIndex(index)}
-                  className={`h-[72px] w-[72px] overflow-hidden rounded-lg bg-studio ${
-                    index === imageIndex ? "ring-2 ring-ink" : "ring-1 ring-transparent"
-                  }`}
+                  className={`h-[72px] w-[72px] overflow-hidden bg-white ${index === imageIndex ? "outline outline-1 outline-ink" : ""}`}
                 >
-                  <Image src={src} alt="" width={96} height={120} className="h-full w-full object-contain p-1" />
+                  <Image src={src} alt="" width={96} height={120} className="h-full w-full object-contain" />
                 </button>
               ))}
             </div>
@@ -126,9 +124,7 @@ export function ProductView({ product }: { product: Product }) {
                     setImageIndex(0);
                     setStatus("idle");
                   }}
-                  className={`h-14 w-14 overflow-hidden rounded-md bg-studio ${
-                    selected ? "ring-2 ring-ink" : "ring-1 ring-black/10"
-                  }`}
+                  className={`h-14 w-14 overflow-hidden bg-white ${selected ? "outline outline-1 outline-ink" : ""}`}
                 >
                   {thumb ? (
                     <Image src={thumb} alt={item.colorName} width={80} height={100} className="h-full w-full object-contain" />
@@ -194,7 +190,7 @@ export function ProductView({ product }: { product: Product }) {
               <ul className="mt-3 divide-y divide-black/10 rounded-xl border border-black/10">
                 {related.map((item) => (
                   <li key={item.slug} className="flex items-center gap-3 p-3">
-                    <Link href={`/product/${item.slug}`} className="h-16 w-14 shrink-0 overflow-hidden rounded-md bg-studio">
+                    <Link href={`/product/${item.slug}`} className="h-16 w-14 shrink-0 overflow-hidden bg-white">
                       <Image
                         src={item.representative.src}
                         alt=""
@@ -296,13 +292,13 @@ export function ProductView({ product }: { product: Product }) {
             not to be worshipped, but to be stewarded.
           </p>
         </div>
-        <div className="flex items-center justify-center overflow-hidden rounded-3xl bg-studio">
+        <div className="flex items-center justify-center bg-white">
           <Image
             src={product.representative.src}
             alt=""
             width={product.representative.width}
             height={product.representative.height}
-            className="max-h-[28rem] w-auto object-contain p-8"
+            className="max-h-[28rem] w-auto object-contain"
           />
         </div>
       </section>
