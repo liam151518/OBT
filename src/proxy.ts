@@ -1,9 +1,15 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
 const isProtected = createRouteMatcher(["/admin(.*)", "/account(.*)", "/checkout(.*)"]);
 
 export default clerkMiddleware(async (auth, request) => {
-  if (isProtected(request)) await auth.protect();
+  if (!isProtected(request)) return;
+  const { userId } = await auth();
+  if (userId) return;
+  const signIn = new URL("/sign-in", request.url);
+  signIn.searchParams.set("redirect_url", request.nextUrl.pathname + request.nextUrl.search);
+  return NextResponse.redirect(signIn);
 });
 
 export const config = {
