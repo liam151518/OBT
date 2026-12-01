@@ -78,6 +78,14 @@ export const submit = mutation({
       userId: user?._id,
       createdAt: now,
     });
+    const ticketId = await ctx.db.insert("tickets", {
+      email,
+      subject: `Contact from ${name}`,
+      status: "open",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("ticketMessages", { ticketId, author: "customer", body: message, createdAt: now });
 
     // TODO(notifications): when email/Slack/etc lands, schedule a
     // notification here. Keep it idempotent so a retry from the

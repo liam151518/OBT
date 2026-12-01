@@ -8,6 +8,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { getAllProducts } from "@/data/products";
+import { useCartLines } from "@/lib/cart-store";
 import { useCartSessionId } from "@/lib/cart-session";
 
 const LINES = [
@@ -221,15 +222,14 @@ export function SiteShell({
               <SearchIcon />
             </button>
             {account}
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
+            <Link
+              href="/cart"
               aria-label="Cart"
               className="relative grid h-10 w-10 place-items-center rounded-full hover:opacity-60"
             >
               <CartIcon />
-              <CartCount />
-            </button>
+              <BagCount />
+            </Link>
           </div>
           </div>
         </div>
@@ -273,6 +273,17 @@ function glassStyle(isChromium: boolean): CSSProperties {
     backdropFilter: filter,
     WebkitBackdropFilter: filter,
   };
+}
+
+function BagCount() {
+  const lines = useCartLines();
+  const count = lines.reduce((sum, line) => sum + line.qty * line.packSize, 0);
+  if (!count) return null;
+  return (
+    <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] font-semibold leading-none text-white">
+      {count}
+    </span>
+  );
 }
 
 function CartCount() {

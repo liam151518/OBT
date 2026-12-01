@@ -86,11 +86,21 @@ export default defineSchema({
     /** Optional longer marketing description. Empty for now; can be
      *  populated from the catalog later. */
     description: v.optional(v.string()),
-    /** Active flag — soft-delete instead of hard-delete so historical
-     *  orders stay linked. Defaults true. */
+    summary: v.optional(v.string()),
+    material: v.optional(v.string()),
+    fit: v.optional(v.string()),
+    /** Shelf price in major Rand units. */
+    price: v.optional(v.number()),
+    /** Unit cost in major Rand units. Never returned by public queries. */
+    cost: v.optional(v.number()),
+    status: v.optional(v.union(v.literal("live"), v.literal("draft"), v.literal("archived"))),
+    onSale: v.optional(v.boolean()),
+    salePrice: v.optional(v.number()),
+    sortOrder: v.optional(v.number()),
+    packEligible: v.optional(v.boolean()),
     active: v.boolean(),
-    /** When the product was first seeded (ms since epoch). */
     createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_slug", ["slug"])
     .index("by_gender", ["gender"])
@@ -115,8 +125,8 @@ export default defineSchema({
     /** Hex accent for the variant — used to retint the shader on the
      *  product detail page when this variant is selected. */
     accent: v.string(),
-    /** Stock by size. Object mapping size string → quantity.
-     *  `undefined` / missing means "unknown, treat as in stock". */
+    hex: v.optional(v.string()),
+    sortOrder: v.optional(v.number()),
     stockBySize: v.optional(v.record(v.string(), v.number())),
   })
     .index("by_product", ["productId"])
@@ -174,11 +184,43 @@ export default defineSchema({
      *  terminal states. */
     status: v.union(
       v.literal("pending"),
+      v.literal("pending_payment"),
       v.literal("paid"),
+      v.literal("packing"),
+      v.literal("shipped"),
+      v.literal("delivered"),
       v.literal("cancelled"),
       v.literal("refunded"),
+      v.literal("refund_needed"),
     ),
-    /** Total in cents. Sum of all orderItems.lineTotalCents. */
+    reference: v.optional(v.string()),
+    customerId: v.optional(v.id("customers")),
+    paymentId: v.optional(v.string()),
+    goodsCents: v.optional(v.number()),
+    shelfGoodsCents: v.optional(v.number()),
+    packSavingsCents: v.optional(v.number()),
+    discountCents: v.optional(v.number()),
+    discountKind: v.optional(v.union(v.literal("affiliate"), v.literal("broadcast"), v.literal("keep_offer"))),
+    creditSpentCents: v.optional(v.number()),
+    earnedCreditCents: v.optional(v.number()),
+    deliveryMethod: v.optional(v.union(v.literal("standard"), v.literal("insured"), v.literal("founder"))),
+    shippingCents: v.optional(v.number()),
+    affiliateId: v.optional(v.id("affiliates")),
+    affiliateCode: v.optional(v.string()),
+    payerName: v.optional(v.string()),
+    email: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    address: v.optional(
+      v.object({
+        line: v.string(),
+        city: v.string(),
+        province: v.string(),
+        postalCode: v.string(),
+      }),
+    ),
+    campaign: v.optional(v.any()),
+    paidAt: v.optional(v.number()),
+    /** Total in cents. Sum charged to the buyer. */
     totalCents: v.number(),
     /** Currency code. ISO 4217, e.g. "USD". */
     currency: v.string(),
@@ -202,7 +244,9 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_session", ["sessionId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_reference", ["reference"])
+    .index("by_customer", ["customerId"]),
 
   // ---------------------------------------------------------------------------
   // orderItems — snapshot of each line at purchase time. We store the
@@ -223,7 +267,13 @@ export default defineSchema({
     quantity: v.number(),
     /** unitPriceCents * quantity (snapshot). */
     lineTotalCents: v.number(),
-  }).index("by_order", ["orderId"]),
+    variantId: v.optional(v.string()),
+    image: v.optional(v.string()),
+    packSize: v.optional(v.number()),
+    unitCost: v.optional(v.number()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_slug", ["productSlug"]),
 
   // ---------------------------------------------------------------------------
   // contactSubmissions — messages from the /contact page form.
@@ -252,4 +302,187 @@ export default defineSchema({
   })
     .index("by_createdAt", ["createdAt"])
     .index("by_user", ["userId"]),
+
+  customers: defineTable({
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    phone: v.optional(v.string()),
+    address: v.optional(
+      v.object({
+        line: v.string(),
+        city: v.string(),
+        province: v.string(),
+        postalCode: v.string(),
+      }),
+    ),
+    newsletterOptIn: v.boolean(),
+    campaign: v.optional(v.any()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_email", ["email"]),
+
+  productSizes: defineTable({
+    productId: v.id("products"),
+    label: v.string(),
+    sortOrder: v.number(),
+  }).index("by_product", ["productId"]),
+
+  productPhotos: defineTable({
+    productId: v.id("products"),
+    variantId: v.optional(v.id("productVariants")),
+    storageId: v.optional(v.id("_storage")),
+    path: v.optional(v.string()),
+    sortOrder: v.number(),
+  }).index("by_product", ["productId"]),
+
+  customerCredits: defineTable({
+    customerId: v.id("customers"),
+    orderId: v.optional(v.id("orders")),
+    spentOnOrderId: v.optional(v.id("orders")),
+    amountCents: v.number(),
+    remainingCents: v.number(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_customer", ["customerId"])
+    .index("by_order", ["orderId"]),
+
+  tickets: defineTable({
+    customerId: v.optional(v.id("customers")),
+    orderId: v.optional(v.id("orders")),
+    email: v.optional(v.string()),
+    subject: v.string(),
+    status: v.union(v.literal("open"), v.literal("waiting"), v.literal("closed")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    firstResponseAt: v.optional(v.number()),
+    closedAt: v.optional(v.number()),
+    autoAnswered: v.optional(v.boolean()),
+  }).index("by_created", ["createdAt"]),
+
+  ticketMessages: defineTable({
+    ticketId: v.id("tickets"),
+    author: v.union(v.literal("customer"), v.literal("staff"), v.literal("ai")),
+    body: v.string(),
+    createdAt: v.number(),
+  }).index("by_ticket", ["ticketId"]),
+
+  reviews: defineTable({
+    productSlug: v.string(),
+    customerId: v.optional(v.id("customers")),
+    orderId: v.optional(v.id("orders")),
+    rating: v.number(),
+    title: v.string(),
+    body: v.string(),
+    status: v.union(v.literal("pending"), v.literal("published"), v.literal("rejected")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_product", ["productSlug"])
+    .index("by_status", ["status"]),
+
+  reviewRequests: defineTable({
+    orderId: v.id("orders"),
+    productSlug: v.string(),
+    createdAt: v.number(),
+  }).index("by_order_and_slug", ["orderId", "productSlug"]),
+
+  broadcasts: defineTable({
+    title: v.string(),
+    body: v.string(),
+    code: v.optional(v.string()),
+    discountPercent: v.optional(v.number()),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    createdAt: v.number(),
+  }).index("by_ends", ["endsAt"]),
+
+  banners: defineTable({
+    label: v.string(),
+    headline: v.string(),
+    body: v.string(),
+    linkText: v.string(),
+    href: v.string(),
+    image: v.optional(v.string()),
+    theme: v.union(v.literal("dark"), v.literal("light"), v.literal("accent")),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    enabled: v.boolean(),
+    sortOrder: v.number(),
+  }),
+
+  affiliates: defineTable({
+    name: v.string(),
+    email: v.string(),
+    code: v.string(),
+    discountPercent: v.number(),
+    commissionPercent: v.number(),
+    status: v.union(v.literal("active"), v.literal("paused")),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_code", ["code"]),
+
+  affiliateAttribution: defineTable({
+    orderId: v.id("orders"),
+    affiliateId: v.id("affiliates"),
+    code: v.string(),
+    discountCents: v.number(),
+    commissionCents: v.number(),
+    createdAt: v.number(),
+  }).index("by_order", ["orderId"]),
+
+  affiliateCredit: defineTable({
+    affiliateId: v.id("affiliates"),
+    orderId: v.optional(v.id("orders")),
+    amountCents: v.number(),
+    balanceCents: v.number(),
+    type: v.union(v.literal("earned"), v.literal("granted"), v.literal("spent"), v.literal("adjusted")),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_affiliate", ["affiliateId"]),
+
+  affiliateBankDetails: defineTable({
+    affiliateId: v.id("affiliates"),
+    accountName: v.string(),
+    bankName: v.string(),
+    accountNumber: v.string(),
+    branchCode: v.string(),
+    updatedAt: v.number(),
+  }).index("by_affiliate", ["affiliateId"]),
+
+  affiliateAgreements: defineTable({
+    affiliateId: v.id("affiliates"),
+    documentHash: v.string(),
+    version: v.string(),
+    signedName: v.string(),
+    ip: v.string(),
+    signedAt: v.number(),
+  }).index("by_affiliate", ["affiliateId"]),
+
+  payouts: defineTable({
+    affiliateId: v.id("affiliates"),
+    amountCents: v.number(),
+    method: v.union(v.literal("store_credit"), v.literal("bank")),
+    status: v.union(v.literal("requested"), v.literal("paid"), v.literal("rejected")),
+    reason: v.optional(v.string()),
+    proofPath: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_status", ["status"]),
+
+  events: defineTable({
+    name: v.string(),
+    distinctId: v.string(),
+    userId: v.optional(v.string()),
+    path: v.optional(v.string()),
+    referrer: v.optional(v.string()),
+    host: v.optional(v.string()),
+    slug: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_created", ["createdAt"])
+    .index("by_name", ["name"]),
 });

@@ -1,0 +1,100 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+export type CartLine = {
+  id: string;
+  slug: string;
+  name: string;
+  color: string;
+  size: string;
+  qty: number;
+  packSize: 1 | 3 | 5;
+  packEligible: boolean;
+  unitShelfCents: number;
+  unitCostCents: number;
+  image?: string;
+};
+
+const KEY = "obt.bag.v1";
+const EMPTY: CartLine[] = [];
+let cache: CartLine[] = EMPTY;
+let ready = false;
+const listeners = new Set<() => void>();
+
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+function read(): CartLine[] {
+  if (typeof window === "undefined") return EMPTY;
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return EMPTY;
+    const parsed = JSON.parse(raw) as CartLine[];
+    return Array.isArray(parsed) ? parsed : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+function write(next: CartLine[]) {
+  cache = next;
+  ready = true;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  emit();
+}
+
+function snapshot() {
+  if (typeof window === "undefined") return EMPTY;
+  if (!ready) {
+    cache = read();
+    ready = true;
+  }
+  return cache;
+}
+
+export function useCartLines() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    snapshot,
+    () => EMPTY,
+  );
+}
+
+export function addCartLine(line: Omit<CartLine, "id">) {
+  const current = snapshot();
+  const existing = current.find(
+    (item) => item.slug === line.slug && item.color === line.color && item.size === line.size && item.packSize === line.packSize,
+  );
+  if (existing) {
+    write(current.map((item) => (item.id === existing.id ? { ...item, qty: item.qty + line.qty } : item)));
+    return;
+  }
+  write([...current, { ...line, id: crypto.randomUUID() }]);
+}
+
+export function setCartQty(id: string, qty: number) {
+  const current = snapshot();
+  if (qty <= 0) write(current.filter((item) => item.id !== id));
+  else write(current.map((item) => (item.id === id ? { ...item, qty } : item)));
+}
+
+export function setCartPack(id: string, packSize: 1 | 3 | 5) {
+  write(snapshot().map((item) => (item.id === id ? { ...item, packSize } : item)));
+}
+
+export function removeCartLine(id: string) {
+  write(snapshot().filter((item) => item.id !== id));
+}
+
+export function clearCart() {
+  write([]);
+}

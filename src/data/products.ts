@@ -29,6 +29,9 @@ export type Product = {
     height: number;
   };
   accent: string;
+  price: number;
+  cost: number;
+  packEligible: boolean;
   tapstitchUrl: string;
   diskFolder: string;
   aliasUsed: boolean;
@@ -53,6 +56,9 @@ export const PRODUCTS: Product[] = [
       "height": 1200
     },
     "accent": "#1a1a1a",
+    "price": 450,
+    "cost": 180,
+    "packEligible": false,
     "tapstitchUrl": "",
     "diskFolder": "Runner Cap",
     "aliasUsed": false,
@@ -104,6 +110,9 @@ export const PRODUCTS: Product[] = [
       "height": 1200
     },
     "accent": "#1a1a1a",
+    "price": 550,
+    "cost": 210,
+    "packEligible": true,
     "tapstitchUrl": "",
     "diskFolder": "Solid Color T-Shirt",
     "aliasUsed": false,
@@ -171,6 +180,9 @@ export const PRODUCTS: Product[] = [
       "height": 1200
     },
     "accent": "#1a1a1a",
+    "price": 650,
+    "cost": 260,
+    "packEligible": false,
     "tapstitchUrl": "",
     "diskFolder": "Washed Cotton",
     "aliasUsed": false,

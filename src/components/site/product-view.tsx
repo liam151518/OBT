@@ -3,23 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "../../../convex/_generated/api";
 import type { Product } from "@/data/products";
 import { getAllProducts } from "@/data/products";
 import { sizeChartFor } from "@/data/sizing";
-import { useCartSessionId } from "@/lib/cart-session";
+import { addCartLine } from "@/lib/cart-store";
+import { formatMajor } from "@/lib/format";
 import { ProductCard, productImages } from "@/components/site/product-card";
 
 export function ProductView({ product }: { product: Product }) {
   const [color, setColor] = useState(product.representative.colorName);
   const [size, setSize] = useState<string | null>(null);
+  const [packSize, setPackSize] = useState<1 | 3 | 5>(1);
   const [imageIndex, setImageIndex] = useState(0);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "adding" | "added" | "error">("idle");
-  const sessionId = useCartSessionId();
-  const convexProduct = useQuery(api.products.getBySlug, { slug: product.slug });
-  const add = useMutation(api.cart.add);
 
   const variant = product.variants.find((item) => item.colorName === color) ?? product.variants[0];
   const images = useMemo(() => {
@@ -35,21 +32,21 @@ export function ProductView({ product }: { product: Product }) {
     .filter((item) => item.category === product.category && item.slug !== product.slug)
     .slice(0, 4);
 
-  async function onAdd() {
-    if (!sessionId || !size || !convexProduct?._id) return;
-    setStatus("adding");
-    try {
-      await add({
-        sessionId,
-        productId: convexProduct._id,
-        colorName: color,
-        size,
-        quantity: 1,
-      });
-      setStatus("added");
-    } catch {
-      setStatus("error");
-    }
+  function onAdd() {
+    if (!size) return;
+    addCartLine({
+      slug: product.slug,
+      name: product.name,
+      color,
+      size,
+      qty: 1,
+      packSize: product.packEligible ? packSize : 1,
+      packEligible: product.packEligible,
+      unitShelfCents: Math.round(product.price * 100),
+      unitCostCents: Math.round(product.cost * 100),
+      image: variant?.images[0] ?? product.representative.src,
+    });
+    setStatus("added");
   }
 
   return (
@@ -99,6 +96,7 @@ export function ProductView({ product }: { product: Product }) {
 
         <div className="lg:pt-2">
           <h1 className="text-[32px] font-medium leading-tight tracking-tight text-ink">{product.name}</h1>
+          <p className="mt-2 text-sm tabular-nums">{formatMajor(product.price)}</p>
           <p className="mt-3 max-w-md text-[15px] leading-6 text-ink/80">
             {product.name} is cut to move with the body, not against it. Made for people who train with intention.
           </p>
@@ -142,6 +140,24 @@ export function ProductView({ product }: { product: Product }) {
             })}
           </div>
 
+          {product.packEligible ? (
+            <div className="mt-6 flex gap-2">
+              {([
+                [1, "One"],
+                [3, "Three"],
+                [5, "A week"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setPackSize(value)}
+                  className={`rounded-lg border px-3 py-2 text-sm ${packSize === value ? "border-ink" : "border-black/15"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <p className="mt-6 text-sm font-medium">Size: {size ?? "Select"}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {product.sizes.map((item) => (
@@ -164,7 +180,7 @@ export function ProductView({ product }: { product: Product }) {
           <button
             type="button"
             onClick={onAdd}
-            disabled={!size || !sessionId || !convexProduct || status === "adding"}
+            disabled={!size}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-ink py-3.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-ink/25"
           >
             {status === "added" ? "Added to cart" : status === "adding" ? "Adding…" : "Add to cart"}

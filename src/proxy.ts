@@ -1,6 +1,10 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-export default clerkMiddleware();
+const isProtected = createRouteMatcher(["/admin(.*)", "/account(.*)", "/checkout(.*)"]);
+
+export default clerkMiddleware(async (auth, request) => {
+  if (isProtected(request)) await auth.protect();
+});
 
 export const config = {
   matcher: [

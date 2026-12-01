@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/data/products";
+import { formatMajor } from "@/lib/format";
 
 export function productImages(product: Product): string[] {
   const match = product.variants.find(
@@ -49,6 +50,7 @@ export function ProductCard({ product }: { product: Product }) {
         </div>
         <h3 className="mt-2 text-[15px] font-medium tracking-tight">{product.name}</h3>
         <p className="text-sm text-ink/55">{product.category}</p>
+        <p className="text-sm tabular-nums">{formatMajor(product.price)}</p>
       </Link>
     </article>
   );

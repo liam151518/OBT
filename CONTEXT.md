@@ -57,9 +57,14 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/contact` | Form saved with `contact.submit` |
 | `/policies` | Privacy, Returns, Terms, Accessibility |
 | `/ig` | Instagram placeholder |
-| `/account` | Sign in, create account, or the signed-in profile |
+| `/cart`, `/checkout`, `/checkout/return` | Dark buying rooms. Checkout requires a Clerk account. |
+| `/account` | Dark account room: orders, newsletter, messages, reviews, profile |
+| `/sign-in`, `/sign-up` | Dark Clerk email and password rooms |
+| `/admin` | Staff desk. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
+| `/affiliate` | Partner portal |
+| `/design-preview` | Desk visual fixtures. Disallowed in robots |
 
-Shared chrome is `src/components/site/site-shell.tsx` (ticker, frosted nav, search, cart drawer, footer).
+Shared chrome for the shop is `src/components/site/site-shell.tsx` (ticker, frosted nav, search, bag link to `/cart`, footer). The buying, account, auth, and desk rooms do not use that chrome.
 
 ## Hosting
 
@@ -90,9 +95,10 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 - Cloud: `https://qualified-anteater-360.eu-west-1.convex.cloud`
 - Local dev: `.env.local` points at the dev deployment `agreeable-dotterel-585`
 - Production env for Vercel is in `.env.production.local` (gitignored): `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`
-- Tables: `users`, `products`, `productVariants`, `carts`, `cartItems`, `orders`, `orderItems`, `contactSubmissions`
-- Guest cart key: `localStorage` `obt.cart.sessionId` via `src/lib/cart-session.ts`
-- Push functions: `npx convex deploy --yes` then `npx convex run products:seed --prod` after catalog changes
+- Tables include the original catalog tables plus `customers`, `customerCredits`, `tickets`, `ticketMessages`, `reviews`, `broadcasts`, `banners`, `affiliates`, and `payouts`
+- Bag key: `localStorage` `obt.bag.v1` via `src/lib/cart-store.ts`
+- Staff calls use `CONVEX_SERVER_SECRET` on both Convex production and Vercel. `ADMIN_EMAILS` and `DESK_MFA_SECRET` live on Vercel
+- Push functions: `npx convex deploy --yes`. Shelf prices: `npx convex run catalog:applyShelfPrices --prod`. Do not run `products:seed`
 
 ## Brand (short)
 
@@ -105,7 +111,7 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 
 ## Catalog
 
-The live catalog is three unisex products in `src/data/products.ts`: Runner Cap, Solid Color T-Shirt, and Washed Cotton. Photos come from `~/Desktop/OBT Product`. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. There are no prices.
+The live catalog is three unisex products in `src/data/products.ts`: Runner Cap (R450), Solid Color T-Shirt (R550, pack eligible), and Washed Cotton (R650). Costs stay server-side. Photos come from `~/Desktop/OBT Product`. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. Shelf prices can be edited in `/admin/products`.
 
 ## Do not
 
@@ -117,6 +123,6 @@ The live catalog is three unisex products in `src/data/products.ts`: Runner Cap,
 ## Known placeholders
 
 - Hero film: `public/hero/placeholder-pin.mp4` (short, low resolution). Replace the file when the real brand film exists.
-- Checkout is not built. The cart drawer links to contact.
-- Account sign-in uses Clerk in development. Checkout is still not built.
+- Payment uses Stitch when `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET` are set. Without them, checkout finishes on a test return URL and does not mark the order paid.
+- Account sign-in uses the Clerk development instance. A production Clerk instance is not configured yet.
 - Instagram is a coming-soon page.

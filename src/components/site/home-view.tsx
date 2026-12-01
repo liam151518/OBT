@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getAllProducts } from "@/data/products";
+import { getAllProducts, type Product } from "@/data/products";
 import { ProductCard } from "@/components/site/product-card";
 
 const PILLARS = [
@@ -10,8 +10,7 @@ const PILLARS = [
   "How I carry myself tells others what I think is possible.",
 ];
 
-export function HomeView() {
-  const products = getAllProducts();
+export function HomeView({ products = getAllProducts() }: { products?: Product[] }) {
   const hero = products.find((product) => product.slug === "essential-hoodie") ?? products[0];
   const story = products.find((product) => product.slug === "halter-bra") ?? products[1];
   const community = products.slice(0, 4);

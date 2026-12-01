@@ -1,0 +1,113 @@
+import { fetchMutation, fetchQuery } from "convex/nextjs";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { api } from "../../../../../convex/_generated/api";
+import { readKeepOffer } from "@/lib/keep-offer";
+import { orderSummary, type DeliveryMethod, type SummaryLine } from "@/lib/order-summary";
+
+export async function POST(request: Request) {
+  const body = (await request.json()) as {
+    lines: SummaryLine[];
+    method: DeliveryMethod;
+    address: { name: string; phone: string; line: string; city: string; province: string; postalCode: string };
+    email?: string;
+    userId?: string;
+    code?: string;
+  };
+  const jar = await cookies();
+  const keepOfferActive = readKeepOffer(jar.get("obt_keep_offer")?.value) === "active";
+  const code = body.code ? await fetchQuery(api.desk.codePercent, { code: body.code }).catch(() => null) : null;
+  const creditCents = body.userId ? await fetchQuery(api.checkout.creditForUser, { userId: body.userId }).catch(() => 0) : 0;
+  const summary = orderSummary({
+    lines: body.lines,
+    deliveryMethod: body.method,
+    codePercent: code?.percent ?? 0,
+    codeKind: code?.kind ?? null,
+    keepOfferActive,
+    creditCents,
+  });
+  const reference = `OBT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  await fetchMutation(api.checkout.place, {
+    userId: body.userId,
+    email: body.email || "guest@onebodytemple.co.za",
+    name: body.address.name,
+    phone: body.address.phone,
+    address: {
+      line: body.address.line,
+      city: body.address.city,
+      province: body.address.province,
+      postalCode: body.address.postalCode,
+    },
+    reference,
+    goodsCents: summary.goodsCents - summary.discountCents,
+    shelfGoodsCents: summary.shelfGoodsCents,
+    packSavingsCents: summary.packSavingsCents,
+    discountCents: summary.discountCents,
+    discountKind: summary.discountKind ?? undefined,
+    creditSpentCents: summary.creditSpentCents,
+    earnedCreditCents: summary.earnedCreditCents,
+    deliveryMethod: body.method,
+    shippingCents: summary.shippingCents,
+    totalCents: summary.totalCents,
+    affiliateCode: code?.kind === "affiliate" ? body.code?.toUpperCase() : undefined,
+    lines: summary.lines.map((line) => ({
+      slug: line.slug,
+      name: line.name,
+      color: line.color,
+      size: line.size,
+      qty: line.qty,
+      packSize: line.packSize,
+      unitPrice: line.unitShelfCents,
+      unitCost: line.unitCostCents,
+      lineTotalCents: line.lineTotalCents,
+      image: line.image,
+    })),
+  });
+
+  const clientId = process.env.STITCH_CLIENT_ID;
+  const secret = process.env.STITCH_CLIENT_SECRET;
+  if (!clientId || !secret || process.env.STITCH_TEST_MODE === "true") {
+    const response = NextResponse.json({
+      url: `/checkout/return?status=complete&externalReference=${reference}&id=test`,
+      test: true,
+    });
+    if (summary.discountKind === "keep_offer") {
+      response.cookies.set("obt_keep_offer", "", { httpOnly: true, path: "/", maxAge: 0 });
+    }
+    return response;
+  }
+
+  const tokenResponse = await fetch("https://secure.stitch.money/connect/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: clientId,
+      client_secret: secret,
+      scope: "client_paymentrequest",
+      audience: "https://secure.stitch.money/connect/token",
+    }),
+  });
+  const token = (await tokenResponse.json()) as { access_token?: string };
+  const graphql = await fetch("https://api.stitch.money/graphql", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token.access_token}` },
+    body: JSON.stringify({
+      query: `mutation Create($amount: MoneyInput!, $externalReference: String!) {
+        clientPaymentInitiationRequestCreate(input: {
+          amount: $amount
+          payerReference: $externalReference
+          beneficiaryReference: $externalReference
+          externalReference: $externalReference
+        }) { paymentInitiationRequest { id url } }
+      }`,
+      variables: {
+        amount: { quantity: (summary.totalCents / 100).toFixed(2), currency: "ZAR" },
+        externalReference: reference,
+      },
+    }),
+  });
+  const created = (await graphql.json()) as { data?: { clientPaymentInitiationRequestCreate?: { paymentInitiationRequest?: { url?: string } } } };
+  const url = created.data?.clientPaymentInitiationRequestCreate?.paymentInitiationRequest?.url;
+  return NextResponse.json({ url: url ?? `/checkout/return?status=failed&externalReference=${reference}` });
+}
