@@ -24,7 +24,7 @@ export function MfaForm({ mode, qr, secret }: { mode: "enroll" | "verify"; qr: s
       <div className="mt-6">
         <p>Save these backup codes. They are shown once.</p>
         <ul className="mt-3 font-mono">{backups.map((item) => <li key={item}>{item}</li>)}</ul>
-        <a href="/admin" className="mt-4 inline-block rounded-lg bg-[#C2410C] px-4 py-2 text-white">Continue</a>
+        <a href="/admin" className="mt-4 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Continue</a>
       </div>
     );
   }
@@ -32,10 +32,10 @@ export function MfaForm({ mode, qr, secret }: { mode: "enroll" | "verify"; qr: s
   return (
     <form onSubmit={submit} className="mt-6 grid gap-3">
       {mode === "enroll" && qr ? <img src={qr} alt="Authenticator QR code" width={220} height={220} /> : null}
-      {secret ? <p className="break-all text-xs text-[#5C5C5C]">{secret}</p> : null}
-      <input value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" placeholder="6-digit code" className="h-11 rounded-lg border border-[#E4E4E0] px-3" />
+      {secret ? <p className="break-all text-xs text-ink/60">{secret}</p> : null}
+      <input value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" placeholder="6-digit code" className="h-12 rounded-full border border-black/10 px-4" />
       {error ? <p className="text-sm">{error}</p> : null}
-      <button className="h-11 rounded-lg bg-[#161616] text-white">Verify</button>
+      <button className="h-12 rounded-full bg-ink text-sm font-medium text-white">Verify</button>
     </form>
   );
 }

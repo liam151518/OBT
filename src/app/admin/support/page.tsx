@@ -11,7 +11,7 @@ export default async function SupportPage() {
   const waiting = tickets.filter((ticket) => ticket.status === "open").length;
   return (
     <main>
-      <h1 className="text-2xl font-semibold">Support</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Support</h1>
       <p className="text-sm">{waiting} waiting on us</p>
       <ul className="mt-4 divide-y">
         {tickets.map((ticket) => (

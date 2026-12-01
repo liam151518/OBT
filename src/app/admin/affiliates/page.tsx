@@ -22,10 +22,10 @@ export default async function AffiliatesPage() {
   }
   return (
     <main>
-      <h1 className="text-2xl font-semibold">Affiliates</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Affiliates</h1>
       <ul className="mt-4 space-y-3">
         {affiliates.map((affiliate) => (
-          <li key={affiliate._id} className="rounded-[10px] bg-white p-4 ring-1 ring-[#E4E4E0]">
+          <li key={affiliate._id} className="rounded-3xl bg-white p-5 ring-1 ring-black/10">
             <p>{affiliate.name} · {affiliate.code}</p>
             <p className="text-sm tabular-nums">{affiliate.discountPercent}% off · {affiliate.commissionPercent}% commission · {affiliate.status}</p>
             <p className="text-sm">{affiliate.bankDetailsOnFile ? "Bank details on file" : "No bank details"}</p>
@@ -34,12 +34,12 @@ export default async function AffiliatesPage() {
       </ul>
       <form action={add} className="mt-6 grid max-w-md gap-2">
         <h2 className="font-semibold">Add an affiliate</h2>
-        <input name="name" required className="h-11 rounded-lg border px-3" placeholder="Name" />
-        <input name="email" type="email" required className="h-11 rounded-lg border px-3" placeholder="Email" />
-        <input name="code" required className="h-11 rounded-lg border px-3" placeholder="Code" />
-        <input name="discount" type="number" required className="h-11 rounded-lg border px-3" placeholder="Discount %" />
-        <input name="commission" type="number" required className="h-11 rounded-lg border px-3" placeholder="Commission %" />
-        <button className="w-fit rounded-lg bg-[#161616] px-4 py-2 text-white">Save</button>
+        <input name="name" required className="h-12 rounded-full border border-black/10 px-4" placeholder="Name" />
+        <input name="email" type="email" required className="h-12 rounded-full border border-black/10 px-4" placeholder="Email" />
+        <input name="code" required className="h-12 rounded-full border border-black/10 px-4" placeholder="Code" />
+        <input name="discount" type="number" required className="h-12 rounded-full border border-black/10 px-4" placeholder="Discount %" />
+        <input name="commission" type="number" required className="h-12 rounded-full border border-black/10 px-4" placeholder="Commission %" />
+        <button className="w-fit rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Save</button>
       </form>
     </main>
   );

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { DarkBar } from "@/components/dark/chrome";
 import { clearCart, removeCartLine, setCartPack, setCartQty, useCartLines } from "@/lib/cart-store";
 import { formatCents } from "@/lib/format";
 import { orderSummary } from "@/lib/order-summary";
@@ -68,18 +67,17 @@ export default function CartPage() {
 
   return (
     <>
-      <DarkBar backHref="/shop" backLabel="Shop" section="Bag" count={lines.reduce((sum, line) => sum + line.qty, 0)} />
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 lg:grid-cols-[1.4fr_0.8fr]">
+      <main className="mx-auto grid max-w-[1440px] gap-8 px-4 pb-16 sm:px-6 lg:grid-cols-[1.4fr_0.8fr]">
         <section className="space-y-4">
-          <h1 className="font-serif text-4xl">Bag</h1>
-          {keep && percent === 0 ? <p className="rounded-xl bg-[#141414] px-4 py-3 text-sm">5% to keep this order. It lasts two hours.</p> : null}
+          <h1 className="font-serif text-5xl tracking-tight">Bag</h1>
+          {keep && percent === 0 ? <p className="rounded-2xl bg-bone px-4 py-3 text-sm">5% to keep this order. It lasts two hours.</p> : null}
           {lines.length === 0 ? <p>Your bag is empty.</p> : null}
           {lines.map((line) => (
-            <article key={line.id} className="flex gap-4 rounded-xl bg-[#141414] p-4">
+            <article key={line.id} className="flex gap-4 rounded-2xl bg-studio p-4">
               {line.image ? <img src={line.image} alt="" className="h-24 w-20 object-contain" /> : null}
               <div className="flex-1">
                 <p>{line.name}</p>
-                <p className="text-sm text-white/60">
+                <p className="text-sm text-ink/60">
                   {line.color} · {line.size}
                 </p>
                 {line.packEligible ? (
@@ -89,7 +87,7 @@ export default function CartPage() {
                         key={pack.size}
                         type="button"
                         onClick={() => setCartPack(line.id, pack.size)}
-                        className={`h-11 rounded-xl px-3 text-sm ${line.packSize === pack.size ? "bg-[#C2410C] text-[#0A0A0A]" : "bg-[#101010]"}`}
+                        className={`h-11 rounded-full px-4 text-sm ${line.packSize === pack.size ? "bg-ink text-white" : "bg-white text-ink"}`}
                       >
                         {pack.label}
                       </button>
@@ -97,11 +95,11 @@ export default function CartPage() {
                   </div>
                 ) : null}
                 <div className="mt-3 flex items-center gap-2">
-                  <button type="button" className="h-11 w-11 rounded-xl bg-[#101010]" onClick={() => setCartQty(line.id, line.qty - 1)} aria-label="Decrease quantity">
+                  <button type="button" className="h-11 w-11 rounded-full bg-white" onClick={() => setCartQty(line.id, line.qty - 1)} aria-label="Decrease quantity">
                     −
                   </button>
                   <span className="tabular-nums">{line.qty}</span>
-                  <button type="button" className="h-11 w-11 rounded-xl bg-[#101010]" onClick={() => setCartQty(line.id, line.qty + 1)} aria-label="Increase quantity">
+                  <button type="button" className="h-11 w-11 rounded-full bg-white" onClick={() => setCartQty(line.id, line.qty + 1)} aria-label="Increase quantity">
                     +
                   </button>
                   <button type="button" className="ml-auto text-sm" onClick={() => onRemove(line.id)}>
@@ -113,26 +111,26 @@ export default function CartPage() {
             </article>
           ))}
         </section>
-        <aside className="h-fit rounded-xl bg-[#151515] p-5 lg:sticky lg:top-20">
-          <p className="text-sm text-white/70">
+        <aside className="h-fit rounded-3xl bg-bone p-6 lg:sticky lg:top-28">
+          <p className="text-sm text-ink/70">
             {summary.freeDeliveryRemainingCents > 0
               ? `${formatCents(summary.freeDeliveryRemainingCents)} to free standard delivery`
               : "Standard delivery is free"}
           </p>
-          <div className="mt-3 h-1 overflow-hidden rounded bg-[#262626]">
-            <div className="h-full bg-[#C2410C]" style={{ width: `${Math.min(100, ((100_000 - summary.freeDeliveryRemainingCents) / 100_000) * 100)}%` }} />
+          <div className="mt-3 h-1 overflow-hidden rounded-full bg-white">
+            <div className="h-full bg-ink" style={{ width: `${Math.min(100, ((100_000 - summary.freeDeliveryRemainingCents) / 100_000) * 100)}%` }} />
           </div>
-          <p className="mt-4 text-sm text-white/70">
+          <p className="mt-4 text-sm text-ink/70">
             {summary.creditThresholdRemainingCents > 0
               ? `${formatCents(summary.creditThresholdRemainingCents)} to R150 next-order credit`
               : "This order earns R150 next-order credit"}
           </p>
-          <div className="mt-3 h-1 overflow-hidden rounded bg-[#262626]">
-            <div className="h-full bg-white" style={{ width: `${Math.min(100, ((180_000 - summary.creditThresholdRemainingCents) / 180_000) * 100)}%` }} />
+          <div className="mt-3 h-1 overflow-hidden rounded-full bg-white">
+            <div className="h-full bg-ink" style={{ width: `${Math.min(100, ((180_000 - summary.creditThresholdRemainingCents) / 180_000) * 100)}%` }} />
           </div>
           <label className="mt-5 block text-sm">
             Code
-            <input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 h-11 w-full rounded-xl bg-[#101010] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
+            <input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 h-11 w-full rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
           </label>
           <button type="button" onClick={applyCode} className="mt-2 text-sm">
             Apply
@@ -143,13 +141,13 @@ export default function CartPage() {
             {summary.discountCents > 0 ? <div className="flex justify-between"><dt>Discount</dt><dd>−{formatCents(summary.discountCents)}</dd></div> : null}
             <div className="flex justify-between text-base"><dt>Total</dt><dd>{formatCents(summary.totalCents)}</dd></div>
           </dl>
-          <Link href="/checkout" className="mt-5 block rounded-xl bg-[#C2410C] py-3 text-center font-medium text-[#0A0A0A]">
+          <Link href="/checkout" className="mt-5 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white">
             Checkout
           </Link>
           {lines.length > 0 ? (
             <button
               type="button"
-              className="mt-3 text-sm text-white/60"
+              className="mt-3 text-sm text-ink/60"
               onClick={() => {
                 clearCart();
                 setKeep(false);

@@ -28,17 +28,17 @@ export default async function BannersPage() {
   }
   return (
     <main>
-      <h1 className="text-2xl font-semibold">Banners</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Banners</h1>
       <ul className="mt-4 space-y-2">
         {banners.map((banner) => (
           <li key={banner._id}>{banner.headline} · {banner.live ? "On now" : "Off"}</li>
         ))}
       </ul>
       <form action={add} className="mt-6 grid max-w-md gap-2">
-        <input name="label" placeholder="Label" className="h-11 rounded-lg border px-3" />
-        <input name="headline" required placeholder="Headline" className="h-11 rounded-lg border px-3" />
-        <input name="body" placeholder="Body" className="h-11 rounded-lg border px-3" />
-        <button className="w-fit rounded-lg bg-[#161616] px-4 py-2 text-white">Create</button>
+        <input name="label" placeholder="Label" className="h-12 rounded-full border border-black/10 px-4" />
+        <input name="headline" required placeholder="Headline" className="h-12 rounded-full border border-black/10 px-4" />
+        <input name="body" placeholder="Body" className="h-12 rounded-full border border-black/10 px-4" />
+        <button className="w-fit rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Create</button>
       </form>
     </main>
   );

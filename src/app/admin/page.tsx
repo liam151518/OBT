@@ -25,8 +25,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   } catch {
     return (
       <main>
-        <h1 className="text-2xl font-semibold">Overview</h1>
-        <p className="mt-3 text-sm text-[#5C5C5C]">Orders are not connected.</p>
+        <h1 className="font-serif text-4xl tracking-tight">Overview</h1>
+        <p className="mt-3 text-sm text-ink/60">Orders are not connected.</p>
       </main>
     );
   }

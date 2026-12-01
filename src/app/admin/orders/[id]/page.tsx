@@ -27,7 +27,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   }
   return (
     <main className="space-y-4">
-      <h1 className="text-2xl font-semibold">{data.order.reference}</h1>
+      <h1 className="font-serif text-4xl tracking-tight">{data.order.reference}</h1>
       <p>{data.order.status}</p>
       <p>{data.order.address ? `${data.order.address.line}, ${data.order.address.city}, ${data.order.address.province} ${data.order.address.postalCode}` : "No address"}</p>
       {data.lines.map((line) => (

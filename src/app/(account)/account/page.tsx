@@ -18,7 +18,7 @@ export default async function AccountHome({ searchParams }: { searchParams: Prom
     return (
       <main className="p-8">
         <h1 className="font-serif text-4xl">Orders</h1>
-        <a href="/sign-in?redirect_url=/account" className="mt-6 inline-block rounded-xl bg-[#C2410C] px-4 py-3 text-[#0A0A0A]">Sign in</a>
+        <a href="/sign-in?redirect_url=/account" className="mt-6 inline-block rounded-full bg-ink px-6 py-3 text-sm font-medium text-white">Sign in</a>
       </main>
     );
   }
@@ -80,13 +80,13 @@ export default async function AccountHome({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <main className="p-6 pb-24 sm:p-8">
-      <h1 className="font-serif text-4xl capitalize">{section}</h1>
+    <main>
+      <h1 className="font-serif text-5xl tracking-tight capitalize">{section}</h1>
       {section === "orders" ? (
         <ul className="mt-6 space-y-3">
           {orders.length === 0 ? <li>No orders</li> : orders.map((order) => (
             <li key={order._id}>
-              <Link href={`/account/orders/${order._id}`} className="block rounded-xl bg-[#141414] p-4">
+              <Link href={`/account/orders/${order._id}`} className="block rounded-2xl bg-studio p-4">
                 <p>{order.reference} · {order.status}</p>
                 <p className="tabular-nums">{formatCents(order.totalCents)}</p>
               </Link>
@@ -97,9 +97,9 @@ export default async function AccountHome({ searchParams }: { searchParams: Prom
       {section === "newsletter" ? (
         <ul className="mt-6 space-y-3">
           {posts.length === 0 ? <li>No posts</li> : posts.map((post) => (
-            <li key={post._id} className="rounded-xl bg-[#141414] p-4">
+            <li key={post._id} className="rounded-2xl bg-studio p-4">
               <p>{post.title}</p>
-              <p className="mt-2 text-sm text-white/70">{post.body}</p>
+              <p className="mt-2 text-sm text-ink/70">{post.body}</p>
               {post.code ? <p className="mt-3 tabular-nums">{post.code}</p> : null}
             </li>
           ))}
@@ -108,44 +108,44 @@ export default async function AccountHome({ searchParams }: { searchParams: Prom
       {section === "messages" ? (
         <div className="mt-6 space-y-4">
           {tickets.length === 0 ? <p>No messages</p> : tickets.map((ticket) => (
-            <article key={ticket._id} className="rounded-xl bg-[#141414] p-4">
+            <article key={ticket._id} className="rounded-2xl bg-studio p-4">
               <p>{ticket.subject}</p>
-              <p className="text-sm text-white/60">{ticket.status}</p>
+              <p className="text-sm text-ink/60">{ticket.status}</p>
             </article>
           ))}
           <form action={sendMessage} className="grid max-w-md gap-3">
             <input type="hidden" name="email" value={user?.primaryEmailAddress?.emailAddress ?? profile?.email ?? ""} />
-            <input name="subject" required placeholder="Subject" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-            <textarea name="body" required minLength={1} className="min-h-28 rounded-xl bg-[#141414] p-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-            <button className="h-11 rounded-xl bg-[#C2410C] text-[#0A0A0A]">Send</button>
+            <input name="subject" required placeholder="Subject" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+            <textarea name="body" required minLength={1} className="min-h-28 rounded-2xl border border-black/10 bg-white p-4 outline-none focus:ring-2 focus:ring-ink" />
+            <button className="h-12 rounded-full bg-ink text-sm font-medium text-white">Send</button>
           </form>
         </div>
       ) : null}
       {section === "reviews" ? (
         <form action={sendReview} className="mt-6 grid max-w-md gap-3">
-          <input name="title" required placeholder="Title" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="slug" required placeholder="Product" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="orderId" required placeholder="Order" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <textarea name="body" required minLength={24} placeholder="Review" className="min-h-28 rounded-xl bg-[#141414] p-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <button className="h-11 rounded-xl bg-[#C2410C] text-[#0A0A0A]">Send</button>
+          <input name="title" required placeholder="Title" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="slug" required placeholder="Product" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="orderId" required placeholder="Order" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <textarea name="body" required minLength={24} placeholder="Review" className="min-h-28 rounded-2xl border border-black/10 bg-white p-4 outline-none focus:ring-2 focus:ring-ink" />
+          <button className="h-12 rounded-full bg-ink text-sm font-medium text-white">Send</button>
         </form>
       ) : null}
       {section === "profile" ? (
         <form action={saveProfile} className="mt-6 grid max-w-md gap-3">
-          <input name="name" defaultValue={profile?.name ?? user?.fullName ?? ""} className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="email" type="email" defaultValue={profile?.email ?? user?.primaryEmailAddress?.emailAddress ?? ""} className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="phone" defaultValue={profile?.phone ?? ""} className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="line" defaultValue={profile?.address?.line ?? ""} placeholder="Street" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <input name="city" defaultValue={profile?.address?.city ?? ""} placeholder="City" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-          <select name="province" defaultValue={profile?.address?.province ?? "Gauteng"} className="h-11 rounded-xl bg-[#141414] px-3">
+          <input name="name" defaultValue={profile?.name ?? user?.fullName ?? ""} className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="email" type="email" defaultValue={profile?.email ?? user?.primaryEmailAddress?.emailAddress ?? ""} className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="phone" defaultValue={profile?.phone ?? ""} className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="line" defaultValue={profile?.address?.line ?? ""} placeholder="Street" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <input name="city" defaultValue={profile?.address?.city ?? ""} placeholder="City" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+          <select name="province" defaultValue={profile?.address?.province ?? "Gauteng"} className="h-12 rounded-full border border-black/10 bg-white px-4">
             {PROVINCES.map((province) => <option key={province}>{province}</option>)}
           </select>
-          <input name="postalCode" defaultValue={profile?.address?.postalCode ?? ""} placeholder="Postal code" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
+          <input name="postalCode" defaultValue={profile?.address?.postalCode ?? ""} placeholder="Postal code" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="newsletter" defaultChecked={profile?.newsletterOptIn} />
             Newsletter
           </label>
-          <button className="h-11 rounded-xl bg-[#C2410C] text-[#0A0A0A]">Save</button>
+          <button className="h-12 rounded-full bg-ink text-sm font-medium text-white">Save</button>
           {staff ? <Link href="/admin" className="text-sm">The Desk</Link> : null}
         </form>
       ) : null}

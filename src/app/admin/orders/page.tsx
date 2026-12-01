@@ -14,13 +14,13 @@ export default async function OrdersPage() {
   const toPack = rows.filter((row) => row.order.status === "paid" || row.order.status === "packing").length;
   return (
     <main>
-      <h1 className="text-2xl font-semibold">Orders</h1>
+      <h1 className="font-serif text-4xl tracking-tight">Orders</h1>
       <p className="mt-1 text-sm">{toPack} to pack</p>
-      <div className={`${GRID} mt-4 border-b border-[#E4E4E0] py-2 text-xs text-[#5C5C5C]`}>
+      <div className={`${GRID} mt-4 border-b border-black/10 py-2 text-xs text-ink/60`}>
         <span>Order</span><span>Status</span><span>Total</span>
       </div>
       {rows.map((row) => (
-        <Link key={row.order._id} href={`/admin/orders/${row.order._id}`} className={`${GRID} border-b border-[#E4E4E0] py-3 text-sm`}>
+        <Link key={row.order._id} href={`/admin/orders/${row.order._id}`} className={`${GRID} border-b border-black/10 py-3 text-sm`}>
           <span>{row.order.reference ?? row.order._id} · {row.lines.length} items</span>
           <span>{row.order.status}</span>
           <span className="tabular-nums">{formatCents(row.order.totalCents)}</span>

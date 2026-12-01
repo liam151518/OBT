@@ -36,7 +36,7 @@ export function Donut({ parts }: { parts: { label: string; value: number }[] }) 
         const b = [86 + 60 * Math.cos(start + sweep), 86 + 60 * Math.sin(start + sweep)];
         return <path key={part.label} d={`M ${a[0]} ${a[1]} A 60 60 0 ${large} 1 ${b[0]} ${b[1]}`} fill="none" stroke={colors[index % colors.length]} strokeWidth="16" />;
       })}
-      <text x="86" y="90" textAnchor="middle" className="fill-[#161616] text-sm">{total}</text>
+      <text x="86" y="90" textAnchor="middle" className="fill-[#0E0E0E] text-sm">{total}</text>
     </svg>
   );
 }
@@ -46,7 +46,7 @@ export function Funnel({ steps }: { steps: { label: string; ordered: number; raw
   return (
     <div className="grid gap-1">
       {steps.map((step) => (
-        <div key={step.label} title={`${step.label}: ordered ${step.ordered}, raw ${step.raw}`} className="h-8 rounded bg-[#C2410C]/80 text-white" style={{ width: `${Math.max(8, (step.ordered / max) * 100)}%` }}>
+        <div key={step.label} title={`${step.label}: ordered ${step.ordered}, raw ${step.raw}`} className="h-8 rounded-full bg-ink text-bone" style={{ width: `${Math.max(8, (step.ordered / max) * 100)}%` }}>
           <span className="px-2 text-xs leading-8">{step.label} {step.ordered}</span>
         </div>
       ))}

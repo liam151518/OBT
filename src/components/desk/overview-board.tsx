@@ -24,11 +24,11 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{model.title}</h1>
+        <h1 className="font-serif text-4xl tracking-tight">{model.title}</h1>
         {live ? (
           <div className="flex gap-2 text-sm">
             {[7, 30, 90].map((value) => (
-              <Link key={value} href={`/admin?days=${value}`} className={`rounded-full border px-3 py-1 ${model.days === value ? "border-[#C2410C]" : "border-[#E4E4E0]"}`}>
+              <Link key={value} href={`/admin?days=${value}`} className={`rounded-full border px-3 py-1 ${model.days === value ? "border-ink" : "border-black/10"}`}>
                 {value}D
               </Link>
             ))}
@@ -37,12 +37,12 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
       </header>
       <Card>
         <CardContent>
-          <div className="grid grid-cols-2 gap-px bg-[#E4E4E0] sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-px bg-black/10 sm:grid-cols-5">
             {model.metrics.map((metric) => (
               <div key={metric.label} className="bg-white p-3">
-                <p className="text-xs text-[#5C5C5C]">{metric.label}</p>
+                <p className="text-xs text-ink/60">{metric.label}</p>
                 <p className="tabular-nums text-lg">{metric.value}</p>
-                <p className="text-xs text-[#5C5C5C]">{metric.delta}</p>
+                <p className="text-xs text-ink/60">{metric.delta}</p>
                 <Sparkline values={metric.series} />
               </div>
             ))}
@@ -62,7 +62,7 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
         </Card>
         <Card className="xl:col-span-12">
           <CardHeader><CardTitle>Funnel</CardTitle></CardHeader>
-          <CardContent>{model.funnel ? <Funnel steps={model.funnel} /> : <p className="text-sm text-[#5C5C5C]">—</p>}</CardContent>
+          <CardContent>{model.funnel ? <Funnel steps={model.funnel} /> : <p className="text-sm text-ink/60">—</p>}</CardContent>
           <CardFooter><span>Ordered counts. Raw stays in the label.</span></CardFooter>
         </Card>
         <Card className="xl:col-span-4">
@@ -82,9 +82,9 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
           <CardContent className="grid gap-2 sm:grid-cols-3">
             {model.provinces.map((row) => (
               <div key={row.province}>
-                <p className="text-xs text-[#5C5C5C]">{row.province}</p>
-                <div className="mt-1 h-2 rounded bg-[#F4F4F1]">
-                  <div className="h-2 rounded bg-[#C2410C]" style={{ width: `${(row.cents / maxProvince) * 100}%` }} />
+                <p className="text-xs text-ink/60">{row.province}</p>
+                <div className="mt-1 h-2 rounded bg-bone">
+                  <div className="h-2 rounded bg-ink" style={{ width: `${(row.cents / maxProvince) * 100}%` }} />
                 </div>
               </div>
             ))}
@@ -104,7 +104,7 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
           <CardContent>
             <div className="grid grid-flow-col grid-rows-7 gap-1" style={{ gridAutoColumns: "10px" }}>
               {model.calendar.map((day) => (
-                <span key={day.day} title={`${day.day}: ${day.count}`} className="block h-2.5 w-2.5 rounded-sm" style={{ background: day.count === 0 ? "#F4F4F1" : `rgba(194,65,12,${0.25 + (day.count / maxHeat) * 0.75})` }} />
+                <span key={day.day} title={`${day.day}: ${day.count}`} className="block h-2.5 w-2.5 rounded-sm" style={{ background: day.count === 0 ? "#F3EFE7" : `rgba(14,14,14,${0.2 + (day.count / maxHeat) * 0.8})` }} />
               ))}
             </div>
           </CardContent>

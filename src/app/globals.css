@@ -46,20 +46,20 @@ body {
 .desk,
 .portal {
   --background: #ffffff;
-  --foreground: #161616;
+  --foreground: #0e0e0e;
   --card: #ffffff;
-  --muted: #f4f4f1;
-  --muted-foreground: #6e6e6e;
-  --border: #e4e4e0;
-  --primary: #c2410c;
-  --chart-1: #c2410c;
-  --chart-2: #161616;
+  --muted: #f3efe7;
+  --muted-foreground: #5c564e;
+  --border: #e7e1d8;
+  --primary: #0e0e0e;
+  --chart-1: #0e0e0e;
+  --chart-2: #0e0e0e;
   --chart-3: #0f766e;
   --chart-4: #1d4ed8;
   --chart-5: #b45309;
   --bkm-scale-top: #c2410c;
   --bkm-background: #ffffff;
-  --bkm-foreground: #161616;
+  --bkm-foreground: #0e0e0e;
 }
 
 .dark-room {

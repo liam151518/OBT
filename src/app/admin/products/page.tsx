@@ -56,34 +56,34 @@ export default async function ProductsDeskPage() {
       </ul>
       <div className="space-y-6">
         {products.map((product) => (
-          <form key={product._id} action={save} className="grid gap-2 rounded-[10px] bg-white p-4 ring-1 ring-[#E4E4E0]">
+          <form key={product._id} action={save} className="grid gap-2 rounded-3xl bg-white p-5 ring-1 ring-black/10">
             <input type="hidden" name="id" value={product._id} />
-            <input name="name" defaultValue={product.name} className="h-11 rounded-lg border px-3" />
-            <input name="slug" defaultValue={product.slug} className="h-11 rounded-lg border px-3" />
-            <input name="summary" defaultValue={product.summary ?? ""} className="h-11 rounded-lg border px-3" />
-            <textarea name="description" defaultValue={product.description ?? ""} className="min-h-20 rounded-lg border p-3" />
-            <input name="material" defaultValue={product.material ?? ""} placeholder="Material" className="h-11 rounded-lg border px-3" />
-            <input name="fit" defaultValue={product.fit ?? ""} placeholder="Fit" className="h-11 rounded-lg border px-3" />
-            <input name="price" type="number" defaultValue={product.price ?? 0} className="h-11 rounded-lg border px-3" />
-            <input name="cost" type="number" defaultValue={product.cost ?? 0} className="h-11 rounded-lg border px-3" />
-            <select name="status" defaultValue={product.status ?? "live"} className="h-11 rounded-lg border px-3">
+            <input name="name" defaultValue={product.name} className="h-12 rounded-full border border-black/10 px-4" />
+            <input name="slug" defaultValue={product.slug} className="h-12 rounded-full border border-black/10 px-4" />
+            <input name="summary" defaultValue={product.summary ?? ""} className="h-12 rounded-full border border-black/10 px-4" />
+            <textarea name="description" defaultValue={product.description ?? ""} className="min-h-24 rounded-2xl border border-black/10 p-4" />
+            <input name="material" defaultValue={product.material ?? ""} placeholder="Material" className="h-12 rounded-full border border-black/10 px-4" />
+            <input name="fit" defaultValue={product.fit ?? ""} placeholder="Fit" className="h-12 rounded-full border border-black/10 px-4" />
+            <input name="price" type="number" defaultValue={product.price ?? 0} className="h-12 rounded-full border border-black/10 px-4" />
+            <input name="cost" type="number" defaultValue={product.cost ?? 0} className="h-12 rounded-full border border-black/10 px-4" />
+            <select name="status" defaultValue={product.status ?? "live"} className="h-12 rounded-full border border-black/10 px-4">
               <option value="live">Live</option>
               <option value="draft">Draft</option>
               <option value="archived">Archived</option>
             </select>
             <label className="text-sm"><input type="checkbox" name="onSale" /> On sale</label>
-            <input name="salePrice" type="number" placeholder="Sale price" className="h-11 rounded-lg border px-3" />
+            <input name="salePrice" type="number" placeholder="Sale price" className="h-12 rounded-full border border-black/10 px-4" />
             <label className="text-sm"><input type="checkbox" name="packEligible" defaultChecked={product.packEligible} /> Pack eligible</label>
-            <button className="w-fit rounded-lg bg-[#161616] px-4 py-2 text-white">Save shelf price</button>
+            <button className="w-fit rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Save shelf price</button>
           </form>
         ))}
-        <form action={postBroadcast} className="grid gap-2 rounded-[10px] bg-white p-4 ring-1 ring-[#E4E4E0]">
+        <form action={postBroadcast} className="grid gap-2 rounded-3xl bg-white p-5 ring-1 ring-black/10">
           <h2 className="font-semibold">Broadcast</h2>
-          <input name="title" required placeholder="Title" className="h-11 rounded-lg border px-3" />
-          <textarea name="body" required placeholder="Note" className="min-h-20 rounded-lg border p-3" />
-          <input name="code" placeholder="Code" className="h-11 rounded-lg border px-3" />
-          <input name="discount" type="number" placeholder="Percent" className="h-11 rounded-lg border px-3" />
-          <button className="w-fit rounded-lg bg-[#161616] px-4 py-2 text-white">Post for 10 days</button>
+          <input name="title" required placeholder="Title" className="h-12 rounded-full border border-black/10 px-4" />
+          <textarea name="body" required placeholder="Note" className="min-h-24 rounded-2xl border border-black/10 p-4" />
+          <input name="code" placeholder="Code" className="h-12 rounded-full border border-black/10 px-4" />
+          <input name="discount" type="number" placeholder="Percent" className="h-12 rounded-full border border-black/10 px-4" />
+          <button className="w-fit rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Post for 10 days</button>
         </form>
       </div>
     </main>

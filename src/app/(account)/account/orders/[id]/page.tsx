@@ -13,9 +13,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const data = await fetchQuery(api.checkout.getMine, { userId, orderId: id as Id<"orders"> });
   if (!data) return <p className="p-8">Order not found</p>;
   return (
-    <main className="p-6 sm:p-8">
-      <h1 className="font-serif text-4xl">{data.order.reference}</h1>
-      <p className="mt-2 text-sm text-white/70">{data.order.status}</p>
+    <main>
+      <h1 className="font-serif text-5xl tracking-tight">{data.order.reference}</h1>
+      <p className="mt-2 text-sm text-ink/70">{data.order.status}</p>
       <ul className="mt-6 space-y-3">
         {data.lines.map((line) => (
           <li key={line._id} className="flex justify-between text-sm tabular-nums">

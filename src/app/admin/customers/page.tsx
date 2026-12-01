@@ -12,8 +12,8 @@ export default async function CustomersPage() {
   const rows = await fetchQuery(api.desk.listCustomers, { secret: process.env.CONVEX_SERVER_SECRET ?? "" });
   return (
     <main>
-      <h1 className="text-2xl font-semibold">Customers</h1>
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_100px_120px_100px] border-b py-2 text-xs text-[#5C5C5C]">
+      <h1 className="font-serif text-4xl tracking-tight">Customers</h1>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_100px_120px_100px] border-b py-2 text-xs text-ink/60">
         <span>Customer</span><span>Orders</span><span>Spend</span><span>Loyalty</span>
       </div>
       {rows.map((row) => (

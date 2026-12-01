@@ -24,18 +24,17 @@ function SignInForm() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
-      <img src="/obt-wordmark-white.svg" alt="One Body Temple" className="mb-8 h-8 w-auto" />
-      <h1 className="font-serif text-4xl">Sign in</h1>
-      <form onSubmit={submit} className="mt-6 grid gap-3">
-        <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required placeholder="Email" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" required placeholder="Password" className="h-11 rounded-xl bg-[#141414] px-3 outline-none focus:ring-2 focus:ring-[#C2410C]" />
-        {notice ? <p className="text-sm text-white">{notice}</p> : null}
-        <button disabled={fetchStatus === "fetching"} className="h-11 rounded-xl bg-[#C2410C] font-medium text-[#0A0A0A]">
+    <main className="mx-auto max-w-md px-4 pb-16">
+      <h1 className="font-serif text-5xl tracking-tight">Sign in</h1>
+      <form onSubmit={submit} className="mt-8 grid gap-3">
+        <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required placeholder="Email" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+        <input value={password} onChange={(event) => setPassword(event.target.value)} type="password" required placeholder="Password" className="h-12 rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink" />
+        {notice ? <p className="text-sm text-ember">{notice}</p> : null}
+        <button disabled={fetchStatus === "fetching"} className="mt-2 h-12 rounded-full bg-ink text-sm font-medium text-white disabled:opacity-40">
           Sign in
         </button>
       </form>
-      <a href={`/sign-up?redirect_url=${encodeURIComponent(next)}`} className="mt-4 text-sm">
+      <a href={`/sign-up?redirect_url=${encodeURIComponent(next)}`} className="mt-5 inline-block text-sm underline underline-offset-4">
         Create account
       </a>
     </main>

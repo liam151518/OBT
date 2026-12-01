@@ -20,7 +20,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
   const last = paid.map((order) => order.paidAt ?? order.createdAt).sort((a, b) => b - a)[0] ?? null;
   return (
     <main>
-      <h1 className="text-2xl font-semibold">{data.customer.name}</h1>
+      <h1 className="font-serif text-4xl tracking-tight">{data.customer.name}</h1>
       <p>{loyaltyWord(paid.length, last)}</p>
       <a href={`mailto:${data.customer.email}`}>{data.customer.email}</a>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4">

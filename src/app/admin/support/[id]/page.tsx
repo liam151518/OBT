@@ -23,18 +23,18 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   }
   return (
     <main>
-      <h1 className="text-2xl font-semibold">{data.ticket.subject}</h1>
+      <h1 className="font-serif text-4xl tracking-tight">{data.ticket.subject}</h1>
       <ul className="mt-4 space-y-3">
         {data.messages.map((message) => (
-          <li key={message._id} className="rounded-lg bg-white p-3 ring-1 ring-[#E4E4E0]">
+          <li key={message._id} className="rounded-2xl bg-studio p-4">
             <p className="text-xs uppercase">{message.author}</p>
             <p>{message.body}</p>
           </li>
         ))}
       </ul>
       <form action={reply} className="mt-4 grid gap-2">
-        <textarea name="body" required className="min-h-24 rounded-lg border border-[#E4E4E0] p-3" />
-        <button className="w-fit rounded-lg bg-[#161616] px-4 py-2 text-white">Reply</button>
+        <textarea name="body" required className="min-h-24 rounded-2xl border border-black/10 p-4" />
+        <button className="w-fit rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">Reply</button>
       </form>
     </main>
   );
