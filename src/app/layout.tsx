@@ -1,6 +1,8 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Inter, Libre_Baskerville } from "next/font/google";
 import { ConvexClientProvider } from "@/components/convex-provider";
+import { AccountMenu } from "@/components/site/account-menu";
 import { SiteShell } from "@/components/site/site-shell";
 import "./globals.css";
 
@@ -38,9 +40,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} h-full antialiased`}>
       <body className="min-h-full bg-white font-sans text-ink">
-        <ConvexClientProvider>
-          <SiteShell>{children}</SiteShell>
-        </ConvexClientProvider>
+        <ClerkProvider>
+          <ConvexClientProvider>
+            <SiteShell account={<AccountMenu />}>{children}</SiteShell>
+          </ConvexClientProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

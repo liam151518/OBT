@@ -55,6 +55,7 @@ export type SizeChart = {
  */
 export function sizingCategoryFor(productCategory: string): SizingCategory {
   const c = productCategory.trim().toLowerCase();
+  if (c === "caps") return "tops";
   if (c === "bras") return "bras";
   if (c === "bodysuits") return "bodysuits";
   if (
@@ -196,6 +197,20 @@ export function sizeChartFor(
   productCategory: string,
   productSizes: readonly string[],
 ): SizeChart {
+  if (productCategory.trim().toLowerCase() === "caps") {
+    return {
+      category: "tops",
+      heading: "Fit & sizing — Caps",
+      intro: "Offered in one size.",
+      columns: ["Size"],
+      rows: productSizes.map((size) => ({
+        size,
+        measurements: [{ label: "Size", range: "One size" }],
+        fit: "One size",
+      })),
+      note: "Questions on fit: hello@obtapparel.com.",
+    };
+  }
   const cat = sizingCategoryFor(productCategory);
   const allRows: Record<string, Omit<SizeRow, "size">> =
     cat === "tops"

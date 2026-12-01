@@ -20,10 +20,8 @@ const LINES = [
 const NAV = [
   { label: "Women", href: "/shop/female" },
   { label: "Men", href: "/shop/male" },
+  { label: "Caps", href: "/shop?category=Caps" },
   { label: "Tees", href: "/shop?category=Tees" },
-  { label: "Hoodies", href: "/shop?category=Hoodies%20%26%20Crews" },
-  { label: "Leggings", href: "/shop?category=Leggings" },
-  { label: "Shorts", href: "/shop?category=Shorts" },
 ];
 
 function useIsChromium(): boolean {
@@ -35,7 +33,13 @@ function useIsChromium(): boolean {
   return isChromium;
 }
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export function SiteShell({
+  children,
+  account,
+}: {
+  children: React.ReactNode;
+  account: React.ReactNode;
+}) {
   const pathname = usePathname();
   const [scrollY, setScrollY] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -216,13 +220,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             >
               <SearchIcon />
             </button>
-            <Link
-              href="/account"
-              aria-label="Account"
-              className="grid h-10 w-10 place-items-center rounded-full hover:opacity-60"
-            >
-              <AccountIcon />
-            </Link>
+            {account}
             <button
               type="button"
               onClick={() => setCartOpen(true)}
@@ -294,15 +292,6 @@ function SearchIcon() {
     <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7">
       <circle cx="11" cy="11" r="6.5" />
       <path d="M16 16.5 20 20.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function AccountIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7">
-      <circle cx="12" cy="8" r="3.2" />
-      <path d="M5.5 19.2c1.4-2.6 3.6-3.9 6.5-3.9s5.1 1.3 6.5 3.9" strokeLinecap="round" />
     </svg>
   );
 }

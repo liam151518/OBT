@@ -60,7 +60,7 @@ export default defineSchema({
     /** Tapstitch SKU. e.g. "WT0063" */
     productCode: v.string(),
     /** Catalog gender — drives /shop/[gender] filtering. */
-    gender: v.union(v.literal("female"), v.literal("male")),
+    gender: v.union(v.literal("female"), v.literal("male"), v.literal("unisex")),
     /** Catalog category string, e.g. "Bras", "Tees", "Bodysuits".
      *  Used by the size guide to pick measurement columns. */
     category: v.string(),

@@ -34,6 +34,12 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 
+if (process.env.ALLOW_OLD_CATALOG !== "1") {
+  throw new Error(
+    "The live catalog is the three products in src/data/products.ts (Runner Cap, Solid Color T-Shirt, Washed Cotton). This Tapstitch generator would replace them. Set ALLOW_OLD_CATALOG=1 to run it anyway.",
+  );
+}
+
 const CSV_PATH = join(process.env.HOME ?? "~", "Desktop", "New Catalog.csv");
 const PRODUCT_DESIGNS_DIR = join(ROOT, "Product Designs");
 const OUT_PATH = join(ROOT, "src", "data", "products.ts");

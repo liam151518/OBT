@@ -6,11 +6,8 @@ const FILTERS = [
   { label: "All", href: "/shop" },
   { label: "Women", href: "/shop/female" },
   { label: "Men", href: "/shop/male" },
+  { label: "Caps", href: "/shop?category=Caps" },
   { label: "Tees", href: "/shop?category=Tees" },
-  { label: "Hoodies", href: "/shop?category=Hoodies%20%26%20Crews" },
-  { label: "Leggings", href: "/shop?category=Leggings" },
-  { label: "Shorts", href: "/shop?category=Shorts" },
-  { label: "Tanks", href: "/shop?category=Tanks" },
 ];
 
 export function ShopView({
