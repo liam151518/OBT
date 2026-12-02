@@ -27,7 +27,7 @@ A premium apparel storefront. The body is a gift to steward, not neglect and not
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4
 - Convex for the catalog, orders, customers, store credit, support, reviews, broadcasts, banners, and affiliates. Contact submissions also open a ticket.
-- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`), instance `ins_3MsZ42ReGLkwDA7uTZlAFBoC31V`. A production Clerk instance is not configured. The issuer on Convex production is `https://relaxing-jawfish-7370.clerk.accounts.dev`.
+- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`), instance `ins_3MsZ42ReGLkwDA7uTZlAFBoC31V`. Production instance is `ins_3MuTa8mpi75GGzCU4VfefA8TpVs` on `onebodytemple.co.za`. The live site proxies the Clerk Frontend API through `/__clerk` because the Clerk CNAMEs are not on the DNS yet. Convex production issuer is `https://clerk.onebodytemple.co.za`.
 - The bag is local: `localStorage` key `obt.bag.v1` in `src/lib/cart-store.ts`. Adding a piece opens the slide-over bag. Checkout creates the Convex order.
 - The storefront is hosted on Vercel. The database stays on Convex. Email stays on domains.co.za. Do not move the app or the database onto the cPanel hosting package.
 
@@ -129,5 +129,5 @@ Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product
 - Hero film: `public/hero/placeholder-pin.mp4` (short, low resolution). Replace the file when the real brand film exists.
 - Dedicated women's silhouettes are not in the catalog yet. The Women's shop page is the notice and the waitlist.
 - Payment uses Stitch when `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET` are set. Without them, checkout finishes on a test return URL and does not mark the order paid.
-- Account sign-in uses the Clerk development instance. A production Clerk instance is not configured yet.
+- Account sign-in on the live site uses the Clerk production instance. Local development still uses the Clerk development keys in `.env.local`. Clerk email and the accounts portal still need the DNS records Clerk lists for `clerk`, `accounts`, `clkmail`, `clk._domainkey`, and `clk2._domainkey`. Do not change the existing SPF, the site DKIM, or DMARC.
 - Instagram is a coming-soon page.
