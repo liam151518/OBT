@@ -11,6 +11,7 @@ function settlePacks(
   live: Array<{
     slug: string;
     name: string;
+    category?: string;
     price: number;
     salePrice?: number;
     onSale: boolean;
@@ -40,9 +41,11 @@ function settlePacks(
       []
     ).filter(Boolean);
     const sent = line.founderColors ?? [];
+    const socks = product?.category === "Socks" || row?.category === "Socks";
     const founder =
       Boolean(line.founderPack) &&
       packEligible &&
+      !socks &&
       names.length > 1 &&
       sent.length === names.length &&
       names.every((name) => sent.includes(name));

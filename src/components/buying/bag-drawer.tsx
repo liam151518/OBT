@@ -60,7 +60,7 @@ export function BagDrawer() {
                       {line.founderPack
                         ? " · Founder's Pack · one of each color"
                         : line.packSize > 1
-                          ? ` · ${packTier(line.packSize).label} · ${line.packSize} tees`
+                          ? ` · ${packTier(line.packSize).label} · ${line.packSize} ${line.slug === "crew-socks" ? "pairs" : "tees"}`
                           : ""}
                     </p>
                     {line.packEligible && !line.founderPack && line.packSize === 1 && line.id ? (

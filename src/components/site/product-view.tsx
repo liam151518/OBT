@@ -99,7 +99,8 @@ export function ProductView({
   });
 
   const variant = product.variants.find((item) => item.colorName === color) ?? product.variants[0];
-  const useFounder = product.packEligible && founderPack;
+  const founderAvailable = product.packEligible && product.category !== "Socks";
+  const useFounder = founderAvailable && founderPack;
 
   const images = useMemo(() => {
     if (useFounder) {
@@ -464,6 +465,7 @@ export function ProductView({
                     const pay = Math.round(shelf * tier.rate);
                     const each = Math.round(pay / tier.size);
                     const save = shelf - pay;
+                    const unitWord = product.category === "Socks" ? "pair" : "tee";
                     return (
                       <button
                         key={tier.size}
@@ -498,15 +500,15 @@ export function ProductView({
                           </span>
                           <span className="mt-0.5 block text-xs text-ink/60">
                             {tier.size === 5
-                              ? "5 tees · 1 tee free · earns R150 credit"
+                              ? `5 ${unitWord}s · 1 ${unitWord} free · earns R150 credit`
                               : tier.size === 3
-                                ? "3 tees · unlocks free standard delivery"
+                                ? `3 ${unitWord}s · unlocks free standard delivery`
                                 : "Single piece"}
                           </span>
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block text-sm font-semibold tabular-nums text-ink">
-                            {formatCents(each)} / tee
+                            {formatCents(each)} / {unitWord}
                           </span>
                           <span className="block text-xs tabular-nums text-ink/60">
                             {formatCents(pay)}
@@ -521,7 +523,7 @@ export function ProductView({
                     );
                   })}
 
-                  {/* Founder's Pack */}
+                  {founderAvailable ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -567,6 +569,7 @@ export function ProductView({
                       </span>
                     </span>
                   </button>
+                  ) : null}
                 </div>
 
                 {useFounder ? (
