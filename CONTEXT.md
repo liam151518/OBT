@@ -4,7 +4,7 @@ Read this first in a new chat. It is the current map of the project. Brand voice
 
 **Repo:** https://github.com/liam151518/OBT.git (`main`, public)
 **Name:** One Body Temple (OBT)
-**Live site:** https://onebodytemple.co.za and https://www.onebodytemple.co.za
+**Live site:** https://onebodytemple.co.za (`www` redirects here)
 **Last updated:** 2026-12-02
 
 ## What this is
@@ -27,7 +27,7 @@ A premium apparel storefront. The body is a gift to steward, not neglect and not
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4
 - Convex for the catalog, orders, customers, store credit, support, reviews, broadcasts, banners, and affiliates. Contact submissions also open a ticket.
-- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`), instance `ins_3MsZ42ReGLkwDA7uTZlAFBoC31V`. Production instance is `ins_3MuTa8mpi75GGzCU4VfefA8TpVs` on `onebodytemple.co.za`. The live site proxies the Clerk Frontend API through `/__clerk` because the Clerk CNAMEs are not on the DNS yet. Convex production issuer is `https://clerk.onebodytemple.co.za`.
+- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`), instance `ins_3MsZ42ReGLkwDA7uTZlAFBoC31V`. Production instance is `ins_3MuTa8mpi75GGzCU4VfefA8TpVs`. The live site proxies the Clerk Frontend API through `https://onebodytemple.co.za/__clerk` because the Clerk CNAMEs are not on the DNS yet. Sign-in and create-account offer email and password, or Google. Production Google uses the One Body Temple OAuth client in project `one-body-temple` (`688181328839`). The redirect URI Google must allow is `https://onebodytemple.co.za/__clerk/v1/oauth_callback`. Convex production issuer is `https://clerk.onebodytemple.co.za`. Local `.env.local` stays on the development keys.
 - The bag is local: `localStorage` key `obt.bag.v1` in `src/lib/cart-store.ts`. Adding a piece opens the slide-over bag. Checkout creates the Convex order.
 - The storefront is hosted on Vercel. The database stays on Convex. Email stays on domains.co.za. Do not move the app or the database onto the cPanel hosting package.
 
@@ -61,7 +61,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/cart` | Standalone bag. No shop header or footer. Empty bag hides the zero total and shows the three products. |
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in is required. Same buying header as the bag. |
 | `/account` | Shop chrome. Orders, newsletter, messages, reviews, profile. Store credit is shown in the header. |
-| `/sign-in`, `/sign-up` | Shop chrome. Custom email and password forms, not the Clerk modal. |
+| `/sign-in`, `/sign-up` | Shop chrome. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
 | `/admin` | Staff desk. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
 | `/affiliate` | Partner portal, inside the shop chrome |
 | `/design-preview` | Desk visual fixtures. Disallowed in robots |
@@ -70,7 +70,7 @@ Shop, account, sign-in, and the affiliate page use `src/components/site/site-she
 
 ## Hosting
 
-The public site is Vercel project `obt` on team scope `liamxandersantos-3806s-projects`. Pushing `main` deploys production. `https://obt-five.vercel.app` is the same deployment.
+The public site is Vercel project `obt` on team scope `liamxandersantos-3806s-projects`. Pushing `main` deploys production. `https://obt-five.vercel.app` is the same deployment. The app sends `www.onebodytemple.co.za` to `https://onebodytemple.co.za`.
 
 The Vercel MCP in Cursor is signed into a different account. Use the CLI with the Liam config:
 
@@ -129,5 +129,5 @@ Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product
 - Hero film: `public/hero/placeholder-pin.mp4` (short, low resolution). Replace the file when the real brand film exists.
 - Dedicated women's silhouettes are not in the catalog yet. The Women's shop page is the notice and the waitlist.
 - Payment uses Stitch when `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET` are set. Without them, checkout finishes on a test return URL and does not mark the order paid.
-- Account sign-in on the live site uses the Clerk production instance. Sign-in and create-account offer Google as well as email and password. Local development still uses the Clerk development keys in `.env.local`. Clerk email and the accounts portal still need the DNS records Clerk lists for `clerk`, `accounts`, `clkmail`, `clk._domainkey`, and `clk2._domainkey`. Do not change the existing SPF, the site DKIM, or DMARC.
+- Clerk email and the accounts portal still need the DNS records Clerk lists for `clerk`, `accounts`, `clkmail`, `clk._domainkey`, and `clk2._domainkey`. Those names currently point at the website. Do not change the existing SPF, the site DKIM, or DMARC. A Google `redirect_uri_mismatch` means the OAuth client is missing `https://onebodytemple.co.za/__clerk/v1/oauth_callback`.
 - Instagram is a coming-soon page.
