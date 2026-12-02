@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 968 nodes, 2412 edges, 50 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 1032 nodes, 2678 edges, 51 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -61,11 +61,11 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/ig` | Instagram placeholder |
 | `/cart` | Standalone buying room. Two-column bag with white-ground photos, pack selector, keep-offer, two-stage delivery/credit progress, and promo code input. |
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in required. SA address combobox, custom province select, Standard/Insured/Founder delivery cards, itemized invoice. |
-| `/account` | Standalone customer room. The left menu is fixed for the full screen and does not scroll or collapse. Under the wordmark, a gradient holds the photo, name, email, and store credit. Sections are Orders, Ekklesia (the gathered daily word), Support (tickets), Reviews, and Profile. A selected item is ink with white type. Only the page on the right scrolls. Reviews are one card per paid piece: stars are enough, a note is optional. |
+| `/account` | Standalone Member Sanctuary (`src/components/account/`). Desktop uses a fixed full-height non-scrolling left rail (`AccountNav`) with the OBT wordmark, sculpted dark Member Pass card (standing badge, store credit, rotation count), grouped Locker (`Orders`, `Credit`, `Reviews`, `Exchange · Soon`) and Ekklesia & Care (`Ekklesia`, `Support`, `Profile`) links, and embedded slide-over `BagDrawer`. Mobile uses a full-width sticky header, slide-over Member Pass drawer, and fixed 5-tab bottom dock. Right pane (`AccountWorkspace`) uses a `1320px` 12-column responsive layout with monochrome `AccountStatusBadge` and `AccountOrderTimeline`, live standing progress, 1-click reorder, Store Credit ledger (`creditLedgerForUser`), Ekklesia dispatches & verified community voices, split-pane Direct Support concierge, 1-tap editable star reviews, OBT Exchange circular resale preview, and SA street-autocomplete profile. |
 | `/sign-in`, `/sign-up` | Standalone auth header. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
 | `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid and print slip, customers and loyalty, support SLA, reviews, pricing editor, affiliates, payouts, banners. Requires an admin email and a fresh authenticator code at `/admin/mfa`. Desk number fields (`DeskNumber`) keep what you type, including a cleared field, and commit the number when you leave the field. |
 | `/affiliate` | Standalone `.portal` partner room: SHA-256 agreement signing, isolated bank vault, +10% store credit or EFT payout requests, commission ledger. |
-| `/design-preview` | Public deterministic QA harness (`RICH`, `EMPTY`, `OUT_OF_ORDER` fixtures inside `DeskShell`). Disallowed in robots. |
+| `/design-preview` | Public deterministic QA harness (`RICH`, `EMPTY`, `OUT_OF_ORDER` desk fixtures, plus `?room=account&state=rich|empty&section=...` for the Member Sanctuary). Disallowed in robots. |
 
 Shop pages use `src/components/site/site-shell.tsx` through `src/components/site/shop-frame.tsx` (ticker, frosted nav, search, bag button, footer). The bag button opens `src/components/buying/bag-drawer.tsx`. The bag, checkout, return, account, sign-in, staff desk, and partner portal each use their own isolated room chrome without the marketing nav or footer. The desk scopes `.desk` (`#0F0F0F` dark rail & top bar around `#FAFAF8` canvas, `#FFFFFF` cards, `#C2410C` Ember accent).
 

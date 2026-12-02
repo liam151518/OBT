@@ -3,163 +3,82 @@ import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { api } from "../../../../../../convex/_generated/api";
 import type { Id } from "../../../../../../convex/_generated/dataModel";
-import { FounderCertificate } from "@/components/buying/founder-certificate";
-import { OrderTimeline, StatusPill } from "@/components/desk/ui/primitives";
+import { OrderReceiptView } from "@/components/account/order-receipt-view";
+import type { AccountOrder } from "@/components/account/types";
 import { getAllProducts } from "@/data/products";
-import { formatCents, formatDateTime } from "@/lib/format";
+import { withLivePrices } from "@/lib/live-catalog";
 
 export const dynamic = "force-dynamic";
-
-const FALLBACK_THUMBS = new Map(getAllProducts().map((p) => [p.slug, p.representative.src]));
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const { userId } = await auth();
   const { id } = await params;
   if (!userId) return null;
 
-  const data = await fetchQuery(api.checkout.getMine, {
-    userId,
-    orderId: id as Id<"orders">,
-  });
+  const [data, catalog] = await Promise.all([
+    fetchQuery(api.checkout.getMine, {
+      userId,
+      orderId: id as Id<"orders">,
+    }).catch(() => null),
+    withLivePrices(getAllProducts()),
+  ]);
 
   if (!data) {
     return (
-      <main className="space-y-4">
-        <Link href="/account" className="text-sm font-medium underline underline-offset-4">
-          ← Orders
+      <main className="space-y-4 rounded-2xl border border-black/[0.09] bg-white p-8">
+        <Link
+          href="/account"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#F8F7F4] px-3.5 text-xs font-semibold text-ink ring-1 ring-black/10"
+        >
+          <span aria-hidden>←</span>
+          <span>Orders &amp; Rotation</span>
         </Link>
-        <h1 className="font-serif text-3xl tracking-tight">Order not found</h1>
+        <h1 className="font-serif text-3xl tracking-tight text-ink">Order not found</h1>
+        <p className="text-sm text-ink/65">
+          This order does not exist or belongs to a different account.
+        </p>
       </main>
     );
   }
 
-  const { order, lines } = data;
-  const address = order.address;
-  const shelfGoodsCents =
-    order.shelfGoodsCents ??
-    lines.reduce((s, l) => s + l.lineTotalCents, 0) + (order.packSavingsCents ?? 0);
+  const fallbackThumbs = new Map(catalog.map((p) => [p.slug, p.representative.src]));
+  const { order: raw, lines: rawLines } = data;
 
-  return (
-    <main className="space-y-6">
-      <Link
-        href="/account"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink/70 hover:text-ink"
-      >
-        <span aria-hidden>←</span>
-        <span>Orders</span>
-      </Link>
+  const order: AccountOrder = {
+    _id: String(raw._id),
+    reference: raw.reference,
+    status: raw.status,
+    totalCents: raw.totalCents,
+    goodsCents: raw.goodsCents,
+    shelfGoodsCents: raw.shelfGoodsCents,
+    packSavingsCents: raw.packSavingsCents,
+    discountCents: raw.discountCents,
+    discountKind: raw.discountKind,
+    affiliateCode: raw.affiliateCode,
+    creditSpentCents: raw.creditSpentCents,
+    earnedCreditCents: raw.earnedCreditCents,
+    deliveryMethod: raw.deliveryMethod,
+    shippingCents: raw.shippingCents,
+    payerName: raw.payerName,
+    email: raw.email,
+    phone: raw.phone,
+    address: raw.address,
+    createdAt: raw.createdAt,
+    paidAt: raw.paidAt,
+    lines: rawLines.map((l) => ({
+      _id: String(l._id),
+      productSlug: l.productSlug,
+      productName: l.productName,
+      colorName: l.colorName,
+      size: l.size,
+      quantity: l.quantity,
+      unitPriceCents: l.unitPriceCents,
+      lineTotalCents: l.lineTotalCents,
+      packSize: l.packSize,
+      founderPack: l.founderPack,
+      image: l.image || fallbackThumbs.get(l.productSlug),
+    })),
+  };
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">
-            {order.reference ?? "Order"}
-          </h1>
-          <p className="tabular mt-1 text-xs text-ink/55">
-            Placed {formatDateTime(order.createdAt)}
-          </p>
-        </div>
-        <StatusPill status={order.status} />
-      </div>
-
-      <div className="rounded-2xl border border-black/10 bg-bone/50 p-5">
-        <OrderTimeline status={order.status} />
-      </div>
-
-      {address ? (
-        <div className="rounded-2xl border border-black/10 bg-white p-5 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/50">
-            Delivery ({order.deliveryMethod ?? "standard"})
-          </p>
-          <p className="mt-1.5 font-medium text-ink">{order.payerName}</p>
-          <p className="text-ink/75">
-            {address.line}, {address.city}, {address.province} {address.postalCode}
-          </p>
-        </div>
-      ) : null}
-
-      <ul className="divide-y divide-black/10 rounded-2xl border border-black/10 bg-white px-5">
-        {lines.map((line) => {
-          const thumb =
-            line.image ||
-            FALLBACK_THUMBS.get(line.productSlug) ||
-            "/products/solid-color-t-shirt-black-1.webp";
-          return (
-            <li key={line._id} className="flex items-center gap-4 py-4">
-              <img
-                src={thumb}
-                alt=""
-                className="h-20 w-16 shrink-0 rounded-lg border border-black/10 bg-white object-contain p-1"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-ink">{line.productName}</span>
-                <span className="mt-0.5 block text-xs text-ink/60">
-                  {line.founderPack ? "Founder's Pack · " : ""}
-                  {line.colorName} · {line.size} × {line.quantity}
-                </span>
-              </span>
-              <span className="tabular text-sm font-semibold">{formatCents(line.lineTotalCents)}</span>
-            </li>
-          );
-        })}
-      </ul>
-
-      <dl className="tabular max-w-md space-y-2 rounded-2xl border border-black/10 bg-bone/65 p-6 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-ink/70">Goods (shelf)</dt>
-          <dd>{formatCents(shelfGoodsCents)}</dd>
-        </div>
-        {(order.packSavingsCents ?? 0) > 0 ? (
-          <div className="flex justify-between">
-            <dt className="text-ink/70">Pack saving</dt>
-            <dd className="font-medium text-ink">-{formatCents(order.packSavingsCents ?? 0)}</dd>
-          </div>
-        ) : null}
-        {(order.discountCents ?? 0) > 0 ? (
-          <div className="flex justify-between">
-            <dt className="text-ink/70">
-              {order.discountKind === "keep_offer"
-                ? "Keep-offer (5%)"
-                : `Code${order.affiliateCode ? ` (${order.affiliateCode})` : ""}`}
-            </dt>
-            <dd className="font-medium text-ink">-{formatCents(order.discountCents ?? 0)}</dd>
-          </div>
-        ) : null}
-        {(order.creditSpentCents ?? 0) > 0 ? (
-          <div className="flex justify-between">
-            <dt className="text-ink/70">Store credit</dt>
-            <dd className="font-medium text-ink">-{formatCents(order.creditSpentCents ?? 0)}</dd>
-          </div>
-        ) : null}
-        {typeof order.shippingCents === "number" ? (
-          <div className="flex justify-between">
-            <dt className="text-ink/70">Delivery ({order.deliveryMethod ?? "standard"})</dt>
-            <dd>{order.shippingCents === 0 ? "Free" : formatCents(order.shippingCents)}</dd>
-          </div>
-        ) : null}
-        <div className="flex items-baseline justify-between border-t border-black/10 pt-3 text-base font-semibold">
-          <dt>Total</dt>
-          <dd className="font-serif text-2xl">{formatCents(order.totalCents)}</dd>
-        </div>
-        {(order.earnedCreditCents ?? 0) > 0 ? (
-          <div className="flex justify-between pt-1 text-xs text-ink/60">
-            <dt>Next-order credit (90 days)</dt>
-            <dd>{formatCents(order.earnedCreditCents ?? 0)}</dd>
-          </div>
-        ) : null}
-      </dl>
-
-      {lines
-        .filter((line) => line.founderPack)
-        .map((line) => (
-          <FounderCertificate
-            key={line._id}
-            reference={order.reference ?? "Order"}
-            product={line.productName}
-            size={line.size}
-            colors={line.colorName}
-            holder={order.payerName}
-          />
-        ))}
-    </main>
-  );
+  return <OrderReceiptView order={order} catalog={catalog} />;
 }

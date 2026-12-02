@@ -177,6 +177,38 @@ export const saveProfile = mutation({
   },
 });
 
+export const setNewsletterOptIn = mutation({
+  args: {
+    userId: v.string(),
+    email: v.string(),
+    name: v.optional(v.string()),
+    optIn: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        newsletterOptIn: args.optIn,
+        ...(args.email ? { email: args.email } : {}),
+        updatedAt: now,
+      });
+      return existing._id;
+    }
+    return await ctx.db.insert("customers", {
+      userId: args.userId,
+      email: args.email,
+      name: args.name?.trim() || "Member",
+      newsletterOptIn: args.optIn,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
 export const profile = query({
   args: { userId: v.string() },
   handler: async (ctx, args) => {
@@ -480,16 +512,28 @@ export const submitReview = mutation({
         review.orderId === args.orderId &&
         review.productSlug === args.productSlug,
     );
-    if (prior) return prior._id;
     const note = args.body.trim();
     const now = Date.now();
+    const nextTitle =
+      args.title.trim() || (note ? note.slice(0, 48) : `${rating} ${rating === 1 ? "star" : "stars"}`);
+    const nextBody = note || "Rated this piece.";
+    if (prior) {
+      await ctx.db.patch(prior._id, {
+        rating,
+        title: nextTitle,
+        body: nextBody,
+        status: prior.status === "published" ? "published" : "pending",
+        updatedAt: now,
+      });
+      return prior._id;
+    }
     return await ctx.db.insert("reviews", {
       productSlug: args.productSlug,
       customerId: customer._id,
       orderId: args.orderId,
       rating,
-      title: args.title.trim() || (note ? note.slice(0, 48) : `${rating} ${rating === 1 ? "star" : "stars"}`),
-      body: note || "Rated this piece.",
+      title: nextTitle,
+      body: nextBody,
       status: "pending",
       createdAt: now,
       updatedAt: now,

@@ -1,3 +1,4 @@
+import { AccountPreviewHarness } from "@/components/account/account-preview-fixture";
 import { DeskShell } from "@/components/desk/desk-shell";
 import { OverviewBoard, type OverviewModel } from "@/components/desk/overview-board";
 import { formatCents } from "@/lib/format";
@@ -522,9 +523,18 @@ function buildOutOfOrderModel(rich: OverviewModel): OverviewModel {
 export default async function DesignPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fixture?: string }>;
+  searchParams: Promise<{ fixture?: string; room?: string; section?: string; state?: string }>;
 }) {
-  const fixture = (await searchParams).fixture ?? "all";
+  const params = await searchParams;
+  if (params.room === "account") {
+    return (
+      <AccountPreviewHarness
+        sectionRaw={params.section}
+        state={params.state === "empty" ? "empty" : "rich"}
+      />
+    );
+  }
+  const fixture = params.fixture ?? "all";
   const rich = buildRichModel();
   const empty = buildEmptyModel();
   const outOfOrder = buildOutOfOrderModel(rich);

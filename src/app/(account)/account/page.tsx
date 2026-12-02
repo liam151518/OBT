@@ -1,44 +1,49 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { fetchMutation, fetchQuery } from "convex/nextjs";
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { CopyCode } from "@/components/account/copy-code";
-import { StatusPill } from "@/components/desk/ui/primitives";
+import { AccountWorkspace } from "@/components/account/account-workspace";
+import {
+  parseAccountSection,
+  type AccountBroadcast,
+  type AccountCommunityNote,
+  type AccountCreditWallet,
+  type AccountNavCounts,
+  type AccountOrder,
+  type AccountProfileData,
+  type AccountReviewPick,
+  type AccountTicket,
+} from "@/components/account/types";
 import { getAllProducts } from "@/data/products";
-import { formatCents, formatDateTime, formatShortDate } from "@/lib/format";
-import { NewMessageForm, ProfileFormClient, ReviewComposer } from "./account-forms";
+import { formatCents } from "@/lib/format";
+import { withLivePrices } from "@/lib/live-catalog";
+import { loyaltyWord } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
-const FALLBACK_THUMBS = new Map(getAllProducts().map((p) => [p.slug, p.representative.src]));
+const PAID_STATUS = new Set(["paid", "packing", "shipped", "delivered"]);
+const ACTIVE_STATUS = new Set(["pending", "pending_payment", "paid", "packing", "shipped"]);
 
 export default async function AccountHome({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{ section?: string; orderId?: string; topic?: string }>;
 }) {
   const { userId } = await auth();
-  const requested = (await searchParams).section ?? "orders";
-  const section =
-    requested === "newsletter" || requested === "ekklesia"
-      ? "ekklesia"
-      : requested === "messages" || requested === "support"
-        ? "support"
-        : requested === "reviews" || requested === "profile"
-          ? requested
-          : "orders";
-  const title =
-    section === "ekklesia" ? "Ekklesia" : section === "support" ? "Support" : section[0].toUpperCase() + section.slice(1);
+  const query = await searchParams;
+  const section = parseAccountSection(query.section);
 
   if (!userId) {
     return (
-      <main>
-        <h1 className="font-serif text-4xl tracking-tight">Orders</h1>
+      <main className="rounded-2xl border border-black/10 bg-white p-8">
+        <h1 className="font-serif text-3xl tracking-tight text-ink">Sign in to your account</h1>
+        <p className="mt-1.5 text-sm text-ink/65">
+          View your orders, store credit, Ekklesia dispatches, and direct support threads.
+        </p>
         <a
           href="/sign-in?redirect_url=/account"
-          className="mt-6 inline-flex h-11 items-center rounded-xl bg-ink px-6 text-sm font-semibold text-white"
+          className="mt-5 inline-flex h-11 items-center rounded-xl bg-ink px-6 text-xs font-semibold text-white"
         >
           Sign in
         </a>
@@ -46,32 +51,117 @@ export default async function AccountHome({
     );
   }
 
-  const [orders, posts, tickets, profile, myReviews, user] = await Promise.all([
-    fetchQuery(api.checkout.listForUser, { userId }),
-    fetchQuery(api.desk.listBroadcasts, {}),
-    fetchQuery(api.desk.listMyTickets, { userId }),
-    fetchQuery(api.desk.profile, { userId }),
-    fetchQuery(api.desk.listMyReviews, { userId }),
+  const baseCatalog = getAllProducts();
+  const [
+    rawOrders,
+    rawPosts,
+    rawTickets,
+    profileDoc,
+    myReviews,
+    user,
+    catalog,
+    walletData,
+  ] = await Promise.all([
+    fetchQuery(api.checkout.listForUser, { userId }).catch(() => []),
+    fetchQuery(api.desk.listBroadcasts, {}).catch(() => []),
+    fetchQuery(api.desk.listMyTickets, { userId }).catch(() => []),
+    fetchQuery(api.desk.profile, { userId }).catch(() => null),
+    fetchQuery(api.desk.listMyReviews, { userId }).catch(() => []),
     currentUser(),
+    withLivePrices(baseCatalog),
+    fetchQuery(api.checkout.creditLedgerForUser, { userId }).catch(async () => {
+      const fallback = await fetchQuery(api.checkout.creditForUser, { userId }).catch(() => 0);
+      return {
+        availableCents: fallback,
+        lifetimeEarnedCents: fallback,
+        expiringSoonAt: null,
+        entries: [],
+      } satisfies AccountCreditWallet;
+    }),
   ]);
 
-  const paidOrders = orders.filter((order) =>
-    ["paid", "packing", "shipped", "delivered"].includes(order.status),
+  const publishedPerSlug = await Promise.all(
+    catalog.map(async (prod) => {
+      const rows = await fetchQuery(api.desk.publishedReviews, { slug: prod.slug }).catch(
+        () => [],
+      );
+      return rows.map(
+        (r): AccountCommunityNote => ({
+          _id: String(r._id),
+          productSlug: prod.slug,
+          productName: prod.name,
+          rating: r.rating,
+          title: r.title,
+          body: r.body,
+          authorName: r.authorName,
+          createdAt: r.createdAt,
+        }),
+      );
+    }),
   );
+  const communityNotes = publishedPerSlug.flat().sort((a, b) => b.createdAt - a.createdAt);
+
+  const fallbackThumbs = new Map(catalog.map((p) => [p.slug, p.representative.src]));
+
+  const orders: AccountOrder[] = rawOrders.map((o) => ({
+    _id: String(o._id),
+    reference: o.reference,
+    status: o.status,
+    totalCents: o.totalCents,
+    goodsCents: o.goodsCents,
+    shelfGoodsCents: o.shelfGoodsCents,
+    packSavingsCents: o.packSavingsCents,
+    discountCents: o.discountCents,
+    discountKind: o.discountKind,
+    affiliateCode: o.affiliateCode,
+    creditSpentCents: o.creditSpentCents,
+    earnedCreditCents: o.earnedCreditCents,
+    deliveryMethod: o.deliveryMethod,
+    shippingCents: o.shippingCents,
+    payerName: o.payerName,
+    email: o.email,
+    phone: o.phone,
+    address: o.address,
+    createdAt: o.createdAt,
+    paidAt: o.paidAt,
+    lines: o.lines.map((l) => ({
+      _id: String(l._id),
+      productSlug: l.productSlug,
+      productName: l.productName,
+      colorName: l.colorName,
+      size: l.size,
+      quantity: l.quantity,
+      unitPriceCents: l.unitPriceCents,
+      lineTotalCents: l.lineTotalCents,
+      packSize: l.packSize,
+      founderPack: l.founderPack,
+      image: l.image || fallbackThumbs.get(l.productSlug),
+    })),
+  }));
+
+  const paidOrders = orders.filter((o) => PAID_STATUS.has(o.status));
   const reviewFor = (orderId: string, slug: string) =>
-    myReviews.find((review) => String(review.orderId) === orderId && review.productSlug === slug);
-  const picks = paidOrders.flatMap((order) =>
-    order.lines.map((line) => {
-      const existing = reviewFor(String(order._id), line.productSlug);
-      return {
+    myReviews.find((r) => String(r.orderId) === orderId && r.productSlug === slug);
+
+  // Deduplicate per (orderId, slug) so multi-line packs on one order show one clean rating card per piece
+  const picks: AccountReviewPick[] = [];
+  for (const order of paidOrders) {
+    const seenSlugs = new Set<string>();
+    for (const line of order.lines) {
+      if (seenSlugs.has(line.productSlug)) continue;
+      seenSlugs.add(line.productSlug);
+      const existing = reviewFor(order._id, line.productSlug);
+      picks.push({
         key: `${order._id}-${line._id}`,
-        orderId: String(order._id),
+        orderId: order._id,
         slug: line.productSlug,
         name: line.productName,
         color: line.colorName,
         size: line.size,
-        image: line.image || FALLBACK_THUMBS.get(line.productSlug),
+        quantity: line.quantity,
+        image: line.image,
         reference: order.reference,
+        orderedAt: order.createdAt,
         existing: existing
           ? {
               rating: existing.rating,
@@ -80,9 +170,79 @@ export default async function AccountHome({
               status: existing.status,
             }
           : null,
-      };
-    }),
+      });
+    }
+  }
+
+  const piecesOwned = paidOrders.reduce(
+    (sum, o) => sum + o.lines.reduce((s, l) => s + l.quantity, 0),
+    0,
   );
+  const hasFounder = paidOrders.some((o) => o.lines.some((l) => l.founderPack));
+  const lastPaidAt =
+    paidOrders.map((o) => o.paidAt ?? o.createdAt).sort((a, b) => b - a)[0] ?? null;
+  const rawLoyalty = loyaltyWord(paidOrders.length, lastPaidAt);
+  const standingWord: AccountNavCounts["standingWord"] = hasFounder
+    ? "Founder"
+    : rawLoyalty === "Loyal"
+      ? "Loyal"
+      : rawLoyalty === "Returning"
+        ? "Returning"
+        : "Member";
+
+  const counts: AccountNavCounts = {
+    totalOrders: orders.length,
+    activeOrders: orders.filter((o) => ACTIVE_STATUS.has(o.status)).length,
+    piecesOwned,
+    openTickets: rawTickets.filter((t) => t.status !== "closed").length,
+    unreviewedCount: picks.filter((p) => !p.existing).length,
+    broadcastCount: rawPosts.length,
+    standingWord,
+  };
+
+  const posts: AccountBroadcast[] = rawPosts.map((p) => ({
+    _id: String(p._id),
+    title: p.title,
+    body: p.body,
+    code: p.code,
+    discountPercent: p.discountPercent,
+    startsAt: p.startsAt,
+    endsAt: p.endsAt,
+  }));
+
+  const tickets: AccountTicket[] = rawTickets.map((t) => ({
+    _id: String(t._id),
+    subject: t.subject,
+    status: t.status,
+    orderId: t.orderId ? String(t.orderId) : undefined,
+    orderReference: t.orderReference,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt,
+    messages: t.messages.map((m) => ({
+      _id: String(m._id),
+      author: m.author,
+      body: m.body,
+      createdAt: m.createdAt,
+    })),
+  }));
+
+  const primaryEmail =
+    profileDoc?.email ?? user?.primaryEmailAddress?.emailAddress ?? "";
+  const displayName = profileDoc?.name ?? user?.fullName ?? user?.firstName ?? "";
+
+  const profile: AccountProfileData = {
+    name: displayName,
+    email: primaryEmail,
+    allEmails: (user?.emailAddresses ?? []).map((e) => e.emailAddress),
+    imageUrl: user?.imageUrl,
+    phone: profileDoc?.phone ?? "",
+    line: profileDoc?.address?.line ?? "",
+    city: profileDoc?.address?.city ?? "",
+    province: profileDoc?.address?.province ?? "Gauteng",
+    postalCode: profileDoc?.address?.postalCode ?? "",
+    newsletterOptIn: Boolean(profileDoc?.newsletterOptIn),
+    memberSince: profileDoc?.createdAt ?? user?.createdAt ?? null,
+  };
 
   async function saveProfile(formData: FormData) {
     "use server";
@@ -104,6 +264,22 @@ export default async function AccountHome({
     revalidatePath("/account");
   }
 
+  async function toggleNewsletter(optIn: boolean) {
+    "use server";
+    const session = await auth();
+    if (!session.userId) return;
+    const clerkUser = await currentUser();
+    const fallbackEmail = clerkUser?.primaryEmailAddress?.emailAddress ?? "";
+    if (!fallbackEmail) return;
+    await fetchMutation(api.desk.setNewsletterOptIn, {
+      userId: session.userId,
+      email: fallbackEmail,
+      name: clerkUser?.fullName ?? clerkUser?.firstName ?? undefined,
+      optIn,
+    });
+    revalidatePath("/account");
+  }
+
   async function sendMessage(formData: FormData) {
     "use server";
     const session = await auth();
@@ -119,7 +295,7 @@ export default async function AccountHome({
     revalidatePath("/account");
   }
 
-  async function replyThread(ticketId: Id<"tickets">, formData: FormData) {
+  async function replyThread(ticketId: string, formData: FormData) {
     "use server";
     const session = await auth();
     if (!session.userId) return;
@@ -127,7 +303,7 @@ export default async function AccountHome({
     if (!body) return;
     await fetchMutation(api.desk.replyMyTicket, {
       userId: session.userId,
-      ticketId,
+      ticketId: ticketId as Id<"tickets">,
       body,
     });
     revalidatePath("/account");
@@ -151,205 +327,51 @@ export default async function AccountHome({
     revalidatePath("/account");
   }
 
+  async function joinExchangeWaitlist(formData: FormData) {
+    "use server";
+    const memberName = String(formData.get("name") ?? "OBT Member").trim();
+    const memberEmail = String(formData.get("email") ?? "").trim();
+    const intent = String(formData.get("intent") ?? "swap").trim();
+    const note = String(formData.get("note") ?? "").trim();
+    if (!memberEmail) return;
+    await fetchMutation(api.contact.submit, {
+      name: `${memberName} (OBT Exchange)`,
+      email: memberEmail,
+      message: `OBT Exchange early access (${intent})${note ? `: ${note}` : "."}`,
+    });
+  }
+
   const orderOptions = [
     { value: "", label: "General inquiry (no specific order)" },
     ...orders.map((o) => ({
-      value: String(o._id),
+      value: o._id,
       label: `${o.reference ?? "Order"} · ${formatCents(o.totalCents)}`,
     })),
   ];
 
   return (
-    <main className="space-y-6">
-      <h1 className="font-serif text-4xl tracking-tight">{title}</h1>
-
-      {/* ORDERS */}
-      {section === "orders" ? (
-        orders.length === 0 ? (
-          <div className="rounded-2xl border border-black/10 bg-bone/55 p-10">
-            <h2 className="font-serif text-2xl tracking-tight">No orders yet</h2>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {orders.map((order) => {
-              const firstLine = order.lines[0];
-              const thumb =
-                firstLine?.image ||
-                (firstLine ? FALLBACK_THUMBS.get(firstLine.productSlug) : undefined) ||
-                "/products/solid-color-t-shirt-black-1.webp";
-              const totalUnits = order.lines.reduce((s, l) => s + l.quantity, 0);
-
-              return (
-                <Link
-                  key={order._id}
-                  href={`/account/orders/${order._id}`}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-black/10 bg-white p-4 transition hover:border-black/25 hover:bg-bone/30"
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <img
-                      src={thumb}
-                      alt=""
-                      className="h-16 w-13 shrink-0 rounded-lg border border-black/10 bg-white object-contain p-1"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-sm font-semibold text-ink">
-                          {order.reference}
-                        </span>
-                        <StatusPill status={order.status} />
-                      </div>
-                      <p className="tabular mt-1 text-xs text-ink/60">
-                        {formatShortDate(order.createdAt)} · {totalUnits}{" "}
-                        {totalUnits === 1 ? "piece" : "pieces"} · {order.deliveryMethod ?? "standard"}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="font-serif text-xl tabular">{formatCents(order.totalCents)}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )
-      ) : null}
-
-      {/* NEWSLETTER (read-only broadcasts) */}
-      {section === "ekklesia" ? (
-        posts.length === 0 ? (
-          <div className="rounded-2xl border border-black/10 bg-bone/55 p-10">
-            <h2 className="font-serif text-2xl tracking-tight">Nothing gathered yet</h2>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {posts.map((post) => (
-              <article key={post._id} className="rounded-2xl border border-black/10 bg-bone/65 p-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-serif text-2xl tracking-tight">{post.title}</h2>
-                  <span className="tabular text-xs text-ink/55">
-                    Valid until {formatShortDate(post.endsAt)}
-                  </span>
-                </div>
-                <p className="mt-3 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-ink/80">
-                  {post.body}
-                </p>
-                {post.code ? (
-                  <div className="mt-4 flex items-center gap-3">
-                    <CopyCode code={post.code} />
-                    {post.discountPercent ? (
-                      <span className="tabular text-xs font-semibold text-ink">
-                        {post.discountPercent}% off at checkout
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        )
-      ) : null}
-
-      {/* MESSAGES */}
-      {section === "support" ? (
-        <div className="space-y-6">
-          {tickets.length === 0 ? (
-            <div className="rounded-2xl border border-black/10 bg-bone/55 p-8">
-              <h2 className="font-serif text-2xl tracking-tight">No support yet</h2>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {tickets.map((ticket) => (
-                <article
-                  key={ticket._id}
-                  className="space-y-3 rounded-2xl border border-black/10 bg-white p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-ink">{ticket.subject}</h3>
-                      {ticket.orderReference ? (
-                        <span className="rounded-lg bg-bone px-2 py-0.5 font-mono text-xs">
-                          {ticket.orderReference}
-                        </span>
-                      ) : null}
-                    </div>
-                    <StatusPill status={ticket.status} />
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {ticket.messages.map((m) => (
-                      <div
-                        key={m._id}
-                        className={`rounded-xl p-3.5 text-sm ${
-                          m.author === "customer"
-                            ? "bg-bone/65 text-ink"
-                            : "border border-black/10 bg-white text-ink"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-ink/55">
-                          <span className="font-semibold uppercase tracking-wider">
-                            {m.author === "customer" ? "You" : "One Body Temple"}
-                          </span>
-                          <span className="tabular">{formatDateTime(m.createdAt)}</span>
-                        </div>
-                        <p className="mt-1.5 whitespace-pre-wrap leading-6">{m.body}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <form action={replyThread.bind(null, ticket._id)} className="flex gap-2 pt-2">
-                    <input
-                      name="body"
-                      required
-                      placeholder="Write a reply…"
-                      className="h-10 flex-1 rounded-xl border border-black/15 bg-white px-3.5 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
-                    />
-                    <button
-                      type="submit"
-                      className="h-10 rounded-xl bg-ink px-4 text-xs font-semibold text-white"
-                    >
-                      Reply
-                    </button>
-                  </form>
-                </article>
-              ))}
-            </div>
-          )}
-
-          <NewMessageForm
-            email={user?.primaryEmailAddress?.emailAddress ?? profile?.email ?? ""}
-            orderOptions={orderOptions}
-            action={sendMessage}
-          />
-        </div>
-      ) : null}
-
-      {/* REVIEWS */}
-      {section === "reviews" ? (
-        <div className="space-y-6">
-          {picks.length === 0 ? (
-            <div className="rounded-2xl border border-black/10 bg-bone/55 p-10">
-              <h2 className="font-serif text-2xl tracking-tight">No pieces to review yet</h2>
-            </div>
-          ) : (
-            <ReviewComposer picks={picks} action={sendReview} />
-          )}
-        </div>
-      ) : null}
-
-      {/* PROFILE */}
-      {section === "profile" ? (
-        <ProfileFormClient
-          defaultName={profile?.name ?? user?.fullName ?? ""}
-          defaultEmail={profile?.email ?? user?.primaryEmailAddress?.emailAddress ?? ""}
-          allEmails={(user?.emailAddresses ?? []).map((e) => e.emailAddress)}
-          imageUrl={user?.imageUrl}
-          defaultPhone={profile?.phone ?? ""}
-          defaultLine={profile?.address?.line ?? ""}
-          defaultCity={profile?.address?.city ?? ""}
-          defaultProvince={profile?.address?.province ?? "Gauteng"}
-          defaultPostalCode={profile?.address?.postalCode ?? ""}
-          defaultNewsletter={Boolean(profile?.newsletterOptIn)}
-          action={saveProfile}
-        />
-      ) : null}
+    <main>
+      <AccountWorkspace
+        section={section}
+        orders={orders}
+        wallet={walletData}
+        posts={posts}
+        communityNotes={communityNotes}
+        tickets={tickets}
+        picks={picks}
+        catalog={catalog}
+        profile={profile}
+        counts={counts}
+        orderOptions={orderOptions}
+        initialOrderId={query.orderId ?? ""}
+        initialTopic={query.topic ?? ""}
+        onSaveProfile={saveProfile}
+        onToggleNewsletter={toggleNewsletter}
+        onCreateTicket={sendMessage}
+        onReplyTicket={replyThread}
+        onSubmitReview={sendReview}
+        onJoinExchangeWaitlist={joinExchangeWaitlist}
+      />
     </main>
   );
 }

@@ -324,6 +324,82 @@ export const creditForUser = query({
   },
 });
 
+export const creditLedgerForUser = query({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!customer) {
+      return {
+        availableCents: 0,
+        lifetimeEarnedCents: 0,
+        expiringSoonAt: null as number | null,
+        entries: [] as Array<{
+          _id: string;
+          amountCents: number;
+          remainingCents: number;
+          expiresAt: number;
+          createdAt: number;
+          status: "active" | "used" | "expired";
+          earnedFromReference: string | null;
+          spentOnReference: string | null;
+        }>,
+      };
+    }
+    const now = Date.now();
+    const credits = await ctx.db
+      .query("customerCredits")
+      .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+      .collect();
+    credits.sort((a, b) => b.createdAt - a.createdAt);
+
+    const orderIds = new Set<string>();
+    for (const c of credits) {
+      if (c.orderId) orderIds.add(String(c.orderId));
+      if (c.spentOnOrderId) orderIds.add(String(c.spentOnOrderId));
+    }
+    const refMap = new Map<string, string>();
+    for (const c of credits) {
+      if (c.orderId && !refMap.has(String(c.orderId))) {
+        const ord = await ctx.db.get(c.orderId);
+        if (ord?.reference) refMap.set(String(c.orderId), ord.reference);
+      }
+      if (c.spentOnOrderId && !refMap.has(String(c.spentOnOrderId))) {
+        const ord = await ctx.db.get(c.spentOnOrderId);
+        if (ord?.reference) refMap.set(String(c.spentOnOrderId), ord.reference);
+      }
+    }
+
+    const active = credits.filter((c) => c.expiresAt >= now && c.remainingCents > 0);
+    const availableCents = active.reduce((sum, c) => sum + c.remainingCents, 0);
+    const lifetimeEarnedCents = credits.reduce((sum, c) => sum + c.amountCents, 0);
+    const expiringSoonAt =
+      active.length > 0 ? Math.min(...active.map((c) => c.expiresAt)) : null;
+
+    return {
+      availableCents,
+      lifetimeEarnedCents,
+      expiringSoonAt,
+      entries: credits.map((c) => {
+        const status: "active" | "used" | "expired" =
+          c.remainingCents <= 0 ? "used" : c.expiresAt < now ? "expired" : "active";
+        return {
+          _id: String(c._id),
+          amountCents: c.amountCents,
+          remainingCents: c.remainingCents,
+          expiresAt: c.expiresAt,
+          createdAt: c.createdAt,
+          status,
+          earnedFromReference: c.orderId ? (refMap.get(String(c.orderId)) ?? null) : null,
+          spentOnReference: c.spentOnOrderId ? (refMap.get(String(c.spentOnOrderId)) ?? null) : null,
+        };
+      }),
+    };
+  },
+});
+
 export const lastOrderForUser = query({
   args: { userId: v.string() },
   handler: async (ctx, args) => {
