@@ -197,11 +197,15 @@ export function sizeChartFor(
   productCategory: string,
   productSizes: readonly string[],
 ): SizeChart {
-  if (productCategory.trim().toLowerCase() === "caps") {
+  const categoryKey = productCategory.trim().toLowerCase();
+  if (categoryKey === "caps" || categoryKey === "socks") {
+    const socks = categoryKey === "socks";
     return {
       category: "tops",
-      heading: "Fit and sizing: Caps",
-      intro: "Offered in one size.",
+      heading: socks ? "Fit and sizing: Socks" : "Fit and sizing: Caps",
+      intro: socks
+        ? "Ribbed crew socks in one size, with the OBT mark on the ankle."
+        : "Offered in one size.",
       columns: ["Size"],
       rows: productSizes.map((size) => ({
         size,

@@ -9,6 +9,7 @@ const FILTERS = [
   { label: "Men", href: "/shop/male" },
   { label: "Caps", href: "/shop?category=Caps" },
   { label: "Tees", href: "/shop?category=Tees" },
+  { label: "Socks", href: "/shop?category=Socks" },
 ];
 
 export function ShopView({

@@ -1,5 +1,5 @@
 /**
- * Catalog of the three live One Body Temple products.
+ * Catalog of the live One Body Temple products.
  * Photos: ~/Desktop/OBT Product. Rebuild with scripts/build-desktop-catalog.py.
  * Do not run scripts/generate-product-data.ts — that restores the old Tapstitch catalog.
  */
@@ -102,7 +102,7 @@ export const PRODUCTS: Product[] = [
       "XL",
       "2XL"
     ],
-    "variantCount": 4,
+    "variantCount": 5,
     "representative": {
       "colorName": "Black",
       "src": "/products/solid-color-t-shirt-black-1.webp",
@@ -156,6 +156,55 @@ export const PRODUCTS: Product[] = [
           "/products/solid-color-t-shirt-light-blue-2.webp"
         ],
         "accent": "#8ac4d8"
+      },
+      {
+        "colorName": "White",
+        "colorId": "white",
+        "src": "/products/solid-color-t-shirt-white-1.webp",
+        "images": [
+          "/products/solid-color-t-shirt-white-1.webp",
+          "/products/solid-color-t-shirt-white-2.webp"
+        ],
+        "accent": "#f4f4f4"
+      }
+    ]
+  },
+  {
+    "slug": "crew-socks",
+    "name": "Crew Socks",
+    "productCode": "OBT-SOCK",
+    "gender": "unisex",
+    "category": "Socks",
+    "sizes": [
+      "One Size"
+    ],
+    "variantCount": 1,
+    "representative": {
+      "colorName": "White",
+      "src": "/products/crew-socks-white-1.webp",
+      "width": 817,
+      "height": 1024
+    },
+    "accent": "#f4f4f4",
+    "price": 200,
+    "cost": 80,
+    "packEligible": false,
+    "tapstitchUrl": "",
+    "diskFolder": "Crew Socks",
+    "aliasUsed": false,
+    "variants": [
+      {
+        "colorName": "White",
+        "colorId": "white",
+        "src": "/products/crew-socks-white-1.webp",
+        "images": [
+          "/products/crew-socks-white-1.webp",
+          "/products/crew-socks-white-2.webp",
+          "/products/crew-socks-white-3.webp",
+          "/products/crew-socks-white-4.webp",
+          "/products/crew-socks-white-5.webp"
+        ],
+        "accent": "#f4f4f4"
       }
     ]
   },

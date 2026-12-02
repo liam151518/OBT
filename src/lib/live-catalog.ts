@@ -8,9 +8,8 @@ export async function withLivePrices(products: Product[]): Promise<Product[]> {
     if (!live || live.length === 0) return products;
     const bySlug = new Map(live.map((product) => [product.slug, product]));
 
-    const merged = products
-      .filter((product) => bySlug.has(product.slug))
-      .map((product) => {
+    const merged = products.map((product) => {
+      if (!bySlug.has(product.slug)) return product;
         const row = bySlug.get(product.slug);
         if (!row) return product;
         const effectivePrice =
@@ -20,7 +19,7 @@ export async function withLivePrices(products: Product[]): Promise<Product[]> {
               ? row.price
               : product.price;
         const sizes = row.sizes && row.sizes.length > 0 ? row.sizes : product.sizes;
-        const variants =
+        const liveVariants =
           row.variants && row.variants.length > 0
             ? row.variants.map((v, idx) => ({
                 colorName: v.name,
@@ -29,7 +28,12 @@ export async function withLivePrices(products: Product[]): Promise<Product[]> {
                 images: v.images.length > 0 ? v.images : [v.src || product.representative.src],
                 accent: v.hex || "#0e0e0e",
               }))
-            : product.variants;
+            : [];
+        const liveNames = new Set(liveVariants.map((variant) => variant.colorName.toLowerCase()));
+        const variants = [
+          ...liveVariants,
+          ...product.variants.filter((variant) => !liveNames.has(variant.colorName.toLowerCase())),
+        ];
 
         return {
           ...product,

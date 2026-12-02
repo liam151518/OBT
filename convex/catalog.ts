@@ -1,4 +1,4 @@
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { assertStaffOrMachine, isRecognised } from "./lib/staff";
@@ -21,6 +21,12 @@ const PRICES: Record<string, { price: number; cost: number; packEligible: boolea
     cost: 260,
     packEligible: true,
     summary: "A washed cotton tee with a lived-in hand.",
+  },
+  "crew-socks": {
+    price: 200,
+    cost: 80,
+    packEligible: false,
+    summary: "A ribbed white crew sock with the OBT mark.",
   },
 };
 
@@ -489,5 +495,142 @@ export const applyShelfPrices = mutation({
       updated += 1;
     }
     return { updated };
+  },
+});
+
+const shelfVariant = v.object({
+  colorName: v.string(),
+  colorId: v.string(),
+  src: v.string(),
+  images: v.array(v.string()),
+  accent: v.string(),
+  sortOrder: v.number(),
+});
+
+export const syncShelfPieces = internalMutation({
+  args: {
+    pieces: v.array(
+      v.object({
+        slug: v.string(),
+        name: v.string(),
+        category: v.string(),
+        gender: v.union(v.literal("female"), v.literal("male"), v.literal("unisex")),
+        sizes: v.array(v.string()),
+        price: v.number(),
+        cost: v.number(),
+        packEligible: v.boolean(),
+        summary: v.string(),
+        accent: v.string(),
+        sortOrder: v.number(),
+        representative: v.object({
+          colorName: v.string(),
+          src: v.string(),
+          width: v.number(),
+          height: v.number(),
+        }),
+        variants: v.array(shelfVariant),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const touched: string[] = [];
+    for (const piece of args.pieces) {
+      const existing = await ctx.db
+        .query("products")
+        .withIndex("by_slug", (q) => q.eq("slug", piece.slug))
+        .unique();
+      const productId = existing
+        ? existing._id
+        : await ctx.db.insert("products", {
+            slug: piece.slug,
+            name: piece.name,
+            productCode: piece.slug.toUpperCase(),
+            gender: piece.gender,
+            category: piece.category,
+            sizes: piece.sizes,
+            variantCount: piece.variants.length,
+            representative: piece.representative,
+            accent: piece.accent,
+            price: piece.price,
+            cost: piece.cost,
+            status: "live",
+            onSale: false,
+            packEligible: piece.packEligible,
+            summary: piece.summary,
+            sortOrder: piece.sortOrder,
+            tapstitchUrl: "",
+            active: true,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+      if (existing) {
+        await ctx.db.patch(productId, {
+          name: piece.name,
+          category: piece.category,
+          gender: piece.gender,
+          sizes: piece.sizes,
+          price: piece.price,
+          cost: piece.cost,
+          packEligible: piece.packEligible,
+          summary: piece.summary,
+          status: "live",
+          active: true,
+          accent: existing.accent || piece.accent,
+          sortOrder: existing.sortOrder ?? piece.sortOrder,
+          updatedAt: now,
+        });
+      }
+
+      const current = await ctx.db
+        .query("productVariants")
+        .withIndex("by_product", (q) => q.eq("productId", productId))
+        .collect();
+      for (const variant of piece.variants) {
+        const match = current.find(
+          (row) => row.colorName.toLowerCase() === variant.colorName.toLowerCase(),
+        );
+        if (match) {
+          await ctx.db.patch(match._id, {
+            colorId: variant.colorId,
+            src: variant.src,
+            images: variant.images,
+            accent: variant.accent,
+            hex: variant.accent,
+            sortOrder: variant.sortOrder,
+          });
+        } else {
+          await ctx.db.insert("productVariants", {
+            productId,
+            colorName: variant.colorName,
+            colorId: variant.colorId,
+            src: variant.src,
+            images: variant.images,
+            accent: variant.accent,
+            hex: variant.accent,
+            sortOrder: variant.sortOrder,
+          });
+        }
+      }
+
+      const variants = await ctx.db
+        .query("productVariants")
+        .withIndex("by_product", (q) => q.eq("productId", productId))
+        .collect();
+      await ctx.db.patch(productId, { variantCount: variants.length, updatedAt: now });
+
+      if (!existing) {
+        for (let index = 0; index < piece.sizes.length; index += 1) {
+          await ctx.db.insert("productSizes", {
+            productId,
+            label: piece.sizes[index],
+            sortOrder: index,
+          });
+        }
+      }
+      touched.push(piece.slug);
+    }
+    return { touched };
   },
 });

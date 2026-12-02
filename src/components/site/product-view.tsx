@@ -122,9 +122,11 @@ export function ProductView({
         idx === 0
           ? useFounder
             ? `Founder's Pack · ${product.variants.length} colourways`
-            : product.sizes.length === 1
-              ? "Adjustable five-panel fit"
-              : "Unisex athletic cut · True to size"
+            : product.category === "Socks"
+              ? "Ribbed crew · One size"
+              : product.category === "Caps"
+                ? "Adjustable five-panel fit"
+                : "Unisex athletic cut · True to size"
           : undefined,
     }));
 
@@ -647,7 +649,9 @@ export function ProductView({
                   <li>
                     {product.category === "Caps"
                       ? "Structured breathable athletic twill with curved brim and adjustable closure."
-                      : "Heavyweight combed cotton built for breathability, structure, and longevity."}
+                      : product.category === "Socks"
+                        ? "Ribbed cotton crew with a reinforced heel and toe, and the OBT mark on the ankle."
+                        : "Heavyweight combed cotton built for breathability, structure, and longevity."}
                   </li>
                   <li>Wash cold inside-out with like colours.</li>
                   <li>Hang dry in shade and skip high-heat tumble drying.</li>
