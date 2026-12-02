@@ -179,13 +179,13 @@ const INTRO: Record<SizingCategory, string> = {
 /** Per-category footnote. */
 const NOTE: Record<SizingCategory, string> = {
   tops:
-    "Body measurements in inches. Garment specs may vary by 0.5–1\" between styles. See the product page on Tapstitch for exact garment dimensions.",
+    "Body measurements in inches. Garment specs may vary by 0.5 to 1 inch between styles. Questions on fit: hello@obtapparel.com.",
   bottoms:
-    "Body measurements in inches. Inseam length is consistent across sizes for each style (typically 30–32\"). See the product page on Tapstitch for the exact inseam.",
+    "Body measurements in inches. Inseam length is consistent across sizes for each style. Questions on fit: hello@obtapparel.com.",
   bras:
-    "Band measurements in inches, cup sizes are approximate. Style and fabric stretch affect fit. See the product page on Tapstitch for material composition and care notes.",
+    "Band measurements in inches, cup sizes are approximate. Questions on fit: hello@obtapparel.com.",
   bodysuits:
-    "Body measurements in inches. Bodysuits run fitted through the torso. See the product page on Tapstitch for exact garment dimensions and stretch factor.",
+    "Body measurements in inches. Bodysuits run fitted through the torso. Questions on fit: hello@obtapparel.com.",
 };
 
 /**

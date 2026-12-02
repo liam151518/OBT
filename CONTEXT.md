@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 against `820d5be`: 958 nodes, 2378 edges, 56 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 968 nodes, 2412 edges, 50 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -55,7 +55,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/` | Home: ticker, hero video, all products, community row, brand story |
 | `/shop` | All products. `?category=` filters (for example `Tees`) |
 | `/shop/female`, `/shop/male` | Women shows an in-development notice and early-access form above the unisex pieces. Men is the same unisex grid. |
-| `/product/[slug]` | Product page. Photos sit on white, no gray frame, and swipe or arrow between shots. Both tees offer Single, 3-Pack (15% off), 5-Pack (20% off), and a Founder's Pack (one of each color, 20% off, numbered certificate). Add opens the slide-over bag. |
+| `/product/[slug]` | Split product page (`ProductView`): desktop 2-column vertical studio gallery with click-to-zoom lightbox (swipe carousel on mobile), sticky right buy-box with rating anchor, stock/returns/delivery checklist, square photo colour swatches, size guide modal, Single / 3-Pack / 5-Pack / Founder's Pack bundles, inline "Complete your look" quick-add cards, flush accordions, two-row OBT mindset split grid, internal verified reviews (`ProductReviews`), and swatch-interactive collection row (`SwatchProductCard`). |
 | `/contact` | Form saved with `contact.submit`, and a ticket is opened for the desk |
 | `/policies` | Privacy, Returns, Terms, Accessibility |
 | `/ig` | Instagram placeholder |

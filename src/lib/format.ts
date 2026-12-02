@@ -3,7 +3,7 @@ const SHOP_TZ = "Africa/Johannesburg";
 const rand = new Intl.NumberFormat("en-ZA", {
   style: "currency",
   currency: "ZAR",
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
@@ -20,14 +20,15 @@ function tidyRand(formatted: string) {
 
 /** Major currency units, such as a shelf price of R550. */
 export function formatMajor(amount: number) {
-  return tidyRand(rand.format(amount));
+  if (Number.isInteger(amount)) return tidyRand(randWhole.format(amount));
+  return rand.format(amount);
 }
 
 /** Minor units (cents) stored on orders. */
 export function formatCents(cents: number) {
   const major = cents / 100;
   if (Number.isInteger(major)) return tidyRand(randWhole.format(major));
-  return tidyRand(rand.format(major));
+  return rand.format(major);
 }
 
 /** Compact currency for tight chart axis ticks (minor units/cents). */
