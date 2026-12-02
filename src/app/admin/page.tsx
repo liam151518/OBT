@@ -4,6 +4,7 @@ import { DeskRefresh } from "@/components/desk/desk-refresh";
 import { OverviewBoard, type OverviewModel } from "@/components/desk/overview-board";
 import { formatCents } from "@/lib/format";
 import { deltaPill } from "@/lib/desk-metrics";
+import { trafficSnapshot } from "@/lib/posthog-insights";
 import { requireStaff } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     );
   }
   const revenue = sales.byDay.map((day) => day.cents);
+  const traffic = await trafficSnapshot(windowDays);
+  const visitors = traffic.available ? String(traffic.visitors) : "None";
+  const visitToPaid = traffic.available && traffic.visitors > 0 ? `${Math.round((sales.paidOrders / traffic.visitors) * 100)}%` : "None";
   const model: OverviewModel = {
     title: "Overview",
     days: windowDays,
@@ -38,8 +42,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       ["Revenue", formatCents(sales.revenueCents), deltaPill(sales.revenueCents, sales.previousRevenueCents)],
       ["Orders paid", String(sales.paidOrders), deltaPill(sales.paidOrders, sales.previousPaidOrders)],
       ["Avg order", formatCents(sales.paidOrders ? sales.revenueCents / sales.paidOrders : 0), ""],
-      ["Visitors", "None", ""],
-      ["Visit to paid", "None", ""],
+      ["Visitors", visitors, ""],
+      ["Visit to paid", visitToPaid, ""],
     ].map(([label, value, delta]) => ({ label, value, delta, series: revenue })),
     current: revenue,
     previous: sales.hasPrevious ? sales.previousByDay.map((day) => day.cents) : [],

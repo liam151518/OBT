@@ -3,30 +3,25 @@ const TZ = "Africa/Johannesburg";
 export type TrafficSnapshot = {
   available: boolean;
   notice?: string;
+  visitors: number;
   channels: { source: string; people: number }[];
   pages: { path: string; views: number }[];
 };
 
-export async function trafficSnapshot(): Promise<TrafficSnapshot> {
+export async function trafficSnapshot(days: 7 | 30 | 90 = 30): Promise<TrafficSnapshot> {
   const key = process.env.POSTHOG_PERSONAL_API_KEY;
   const host = process.env.POSTHOG_HOST ?? "https://eu.posthog.com";
   const project = process.env.POSTHOG_PROJECT_ID;
-  if (!key || !project) {
-    return { available: false, notice: "Analytics are not connected.", channels: [], pages: [] };
-  }
+  const empty = { available: false, notice: "Analytics are not connected.", visitors: 0, channels: [], pages: [] };
+  if (!key || !project) return empty;
   const query = `
-    SELECT
-      if(properties.$referrer = '' OR properties.$referrer = '$direct', 'direct', toString(properties.$referrer)) AS source,
-      count(DISTINCT person_id) AS people
+    SELECT count(DISTINCT distinct_id) AS people
     FROM events
     WHERE event = '$pageview'
-      AND toDate(toTimeZone(timestamp, '${TZ}')) >= today() - 30
+      AND toDate(toTimeZone(timestamp, '${TZ}')) >= today() - ${days}
       AND properties.$host NOT IN ('localhost', '127.0.0.1', '0.0.0.0', '[::1]')
       AND properties.$pathname NOT LIKE '/admin%'
       AND properties.$pathname NOT IN ('/design-preview', '/account', '/sign-in', '/sign-up', '/affiliate')
-    GROUP BY source
-    ORDER BY people DESC
-    LIMIT 8
   `;
   const response = await fetch(`${host}/api/projects/${project}/query/`, {
     method: "POST",
@@ -34,11 +29,12 @@ export async function trafficSnapshot(): Promise<TrafficSnapshot> {
     body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
     cache: "no-store",
   });
-  if (!response.ok) return { available: false, notice: "Analytics are not connected.", channels: [], pages: [] };
-  const data = (await response.json()) as { results?: [string, number][] };
+  if (!response.ok) return empty;
+  const data = (await response.json()) as { results?: [number][] };
   return {
     available: true,
-    channels: (data.results ?? []).map(([source, people]) => ({ source, people })),
+    visitors: data.results?.[0]?.[0] ?? 0,
+    channels: [],
     pages: [],
   };
 }
