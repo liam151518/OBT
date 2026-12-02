@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 954 nodes, 2369 edges, 40 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 against `820d5be`: 958 nodes, 2378 edges, 56 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -61,9 +61,9 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/ig` | Instagram placeholder |
 | `/cart` | Standalone buying room. Two-column bag with white-ground photos, pack selector, keep-offer, two-stage delivery/credit progress, and promo code input. |
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in required. SA address combobox, custom province select, Standard/Insured/Founder delivery cards, itemized invoice. |
-| `/account` | Standalone customer room. A fixed full-height left menu holds the wordmark, a gradient profile, and Orders, Ekklesia, Support, Reviews, and Profile. Only the page on the right scrolls. |
+| `/account` | Standalone customer room. The left menu is fixed for the full screen and does not scroll or collapse. Under the wordmark, a gradient holds the photo, name, email, and store credit. Sections are Orders, Ekklesia (the gathered daily word), Support (tickets), Reviews, and Profile. A selected item is ink with white type. Only the page on the right scrolls. Reviews are one card per paid piece: stars are enough, a note is optional. |
 | `/sign-in`, `/sign-up` | Standalone auth header. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
-| `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid & print slip, customers & loyalty, support SLA, reviews, pricing/catalogue editor, affiliates, payouts, banners. Requires admin email + TOTP at `/admin/mfa`. |
+| `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid and print slip, customers and loyalty, support SLA, reviews, pricing editor, affiliates, payouts, banners. Requires an admin email and a fresh authenticator code at `/admin/mfa`. Desk number fields (`DeskNumber`) keep what you type, including a cleared field, and commit the number when you leave the field. |
 | `/affiliate` | Standalone `.portal` partner room: SHA-256 agreement signing, isolated bank vault, +10% store credit or EFT payout requests, commission ledger. |
 | `/design-preview` | Public deterministic QA harness (`RICH`, `EMPTY`, `OUT_OF_ORDER` fixtures inside `DeskShell`). Disallowed in robots. |
 
