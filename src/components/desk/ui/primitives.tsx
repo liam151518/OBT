@@ -378,42 +378,57 @@ export function DeskNumber({
   const isControlled = value !== undefined;
   const [internal, setInternal] = useState(defaultValue);
   const current = isControlled ? value : internal;
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(current);
 
-  const setClamped = (raw: number) => {
-    const clamped = Math.min(max, Math.max(min, Number.isNaN(raw) ? min : raw));
-    if (!isControlled) setInternal(clamped);
-    onChange?.(clamped);
+  const commit = (raw: string) => {
+    const parsed = raw.trim() === "" || raw === "." ? current : Number(raw);
+    const clamped = Math.min(max, Math.max(min, Number.isNaN(parsed) ? current : parsed));
+    const rounded = Number(clamped.toFixed(2));
+    if (!isControlled) setInternal(rounded);
+    onChange?.(rounded);
+    setDraft(null);
+  };
+
+  const nudge = (direction: 1 | -1) => {
+    const base = draft !== null && draft.trim() !== "" && !Number.isNaN(Number(draft)) ? Number(draft) : current;
+    commit(String(base + direction * step));
   };
 
   return (
-    <div className="inline-flex h-9 items-center overflow-hidden rounded-[8px] border border-[#E4E4E0] bg-white focus-within:border-[#C2410C] focus-within:ring-2 focus-within:ring-[#C2410C]/20">
+    <div className="flex h-11 w-full items-center overflow-hidden rounded-[8px] border border-[#E4E4E0] bg-white focus-within:border-[#161616] focus-within:ring-2 focus-within:ring-[#161616]/15">
       <button
         type="button"
-        onClick={() => setClamped(Number((current - step).toFixed(2)))}
+        onClick={() => nudge(-1)}
         aria-label="Decrease"
-        className="grid h-full w-8 place-items-center border-r border-[#E4E4E0] text-[#5C5C5C] hover:bg-[#F4F4F1] hover:text-[#161616]"
+        className="grid h-full w-10 shrink-0 place-items-center border-r border-[#E4E4E0] text-[#5C5C5C] hover:bg-[#F4F4F1] hover:text-[#161616]"
       >
         −
       </button>
-      <div className="flex items-center px-2.5 text-[13px]">
-        {prefix ? <span className="mr-1 text-[#6E6E6E]">{prefix}</span> : null}
+      <div className="flex min-w-0 flex-1 items-center gap-1 px-3 text-[14px]">
+        {prefix ? <span className="shrink-0 text-[#6E6E6E]">{prefix}</span> : null}
         <input
           name={name}
-          type="number"
-          min={min}
-          max={max}
-          step={step}
-          value={current}
-          onChange={(e) => setClamped(Number(e.target.value))}
-          className="tabular w-16 bg-transparent text-center font-medium text-[#161616] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          inputMode="decimal"
+          value={shown}
+          onFocus={(event) => {
+            setDraft(String(current));
+            requestAnimationFrame(() => event.target.select());
+          }}
+          onChange={(event) => {
+            const next = event.target.value.replace(/[^\d.]/g, "");
+            setDraft(next);
+          }}
+          onBlur={() => commit(draft ?? String(current))}
+          className="tabular min-w-0 flex-1 bg-transparent font-medium text-[#161616] outline-none"
         />
-        {suffix ? <span className="ml-1 text-[#6E6E6E]">{suffix}</span> : null}
+        {suffix ? <span className="shrink-0 text-[#6E6E6E]">{suffix}</span> : null}
       </div>
       <button
         type="button"
-        onClick={() => setClamped(Number((current + step).toFixed(2)))}
+        onClick={() => nudge(1)}
         aria-label="Increase"
-        className="grid h-full w-8 place-items-center border-l border-[#E4E4E0] text-[#5C5C5C] hover:bg-[#F4F4F1] hover:text-[#161616]"
+        className="grid h-full w-10 shrink-0 place-items-center border-l border-[#E4E4E0] text-[#5C5C5C] hover:bg-[#F4F4F1] hover:text-[#161616]"
       >
         +
       </button>
