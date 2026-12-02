@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 against `3226bf9`: 754 nodes, 1558 edges, 46 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -63,7 +63,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in is required. Same buying header as the bag. |
 | `/account` | Shop chrome. Orders, newsletter, messages, reviews, profile. Store credit is shown in the header. |
 | `/sign-in`, `/sign-up` | Shop chrome. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
-| `/admin` | Staff desk. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
+| `/admin` | Staff desk. Visitors and visit-to-paid come from PostHog. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
 | `/affiliate` | Partner portal, inside the shop chrome |
 | `/design-preview` | Desk visual fixtures. Disallowed in robots |
 
