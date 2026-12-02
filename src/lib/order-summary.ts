@@ -8,8 +8,10 @@ export type SummaryLine = {
   color: string;
   size: string;
   qty: number;
-  packSize: PackSize;
+  packSize: number;
   packEligible: boolean;
+  founderPack?: boolean;
+  founderColors?: string[];
   unitShelfCents: number;
   unitCostCents: number;
   image?: string;
@@ -44,8 +46,18 @@ const FREE_STANDARD = 100_000;
 const CREDIT_THRESHOLD = 180_000;
 const CREDIT_GRANT = 15_000;
 
-export function pieceCount(lines: Array<{ qty: number; packSize: number }>) {
-  return lines.reduce((sum, line) => sum + line.qty * line.packSize, 0);
+export const FOUNDER_RATE = 0.8;
+
+export const FOUNDER_NOTE =
+  "Your body is a temple. Honor it through how you live. This set is one of each color. The order number on this certificate is yours. Keep it.";
+
+export function bundlePieces(line: { packSize: number; founderPack?: boolean; founderColors?: string[] }) {
+  if (line.founderPack) return line.founderColors?.length || line.packSize;
+  return line.packSize;
+}
+
+export function pieceCount(lines: Array<{ qty: number; packSize: number; founderPack?: boolean; founderColors?: string[] }>) {
+  return lines.reduce((sum, line) => sum + line.qty * bundlePieces(line), 0);
 }
 
 export const PACK_TIERS = [
@@ -54,11 +66,11 @@ export const PACK_TIERS = [
   { size: 5 as const, label: "5-Pack", discountPercent: 20, rate: 0.8, subtitle: "5 tees · 1 tee free · R150 credit", badge: "Best value" },
 ] as const;
 
-export function packTier(packSize: PackSize) {
+export function packTier(packSize: number) {
   return PACK_TIERS.find((tier) => tier.size === packSize) ?? PACK_TIERS[0];
 }
 
-export function packRate(packSize: PackSize) {
+export function packRate(packSize: number) {
   return packTier(packSize).rate;
 }
 
@@ -72,13 +84,13 @@ export function shippingCents(goodsAfterCreditCents: number, method: DeliveryMet
 
 export function orderSummary(input: OrderSummaryInput): OrderSummary {
   const lines = input.lines.map((line) => {
-    const units = line.qty * line.packSize;
-    const rate = line.packEligible ? packRate(line.packSize) : 1;
+    const units = line.qty * bundlePieces(line);
+    const rate = line.packEligible ? (line.founderPack ? FOUNDER_RATE : packRate(line.packSize)) : 1;
     const lineTotalCents = Math.round(line.unitShelfCents * units * rate);
-    return { ...line, lineTotalCents };
+    return { ...line, packSize: bundlePieces(line), lineTotalCents };
   });
   const shelfGoodsCents = input.lines.reduce(
-    (sum, line) => sum + line.unitShelfCents * line.qty * line.packSize,
+    (sum, line) => sum + line.unitShelfCents * line.qty * bundlePieces(line),
     0,
   );
   const goodsCents = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);

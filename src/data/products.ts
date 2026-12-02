@@ -182,7 +182,7 @@ export const PRODUCTS: Product[] = [
     "accent": "#1a1a1a",
     "price": 650,
     "cost": 260,
-    "packEligible": false,
+    "packEligible": true,
     "tapstitchUrl": "",
     "diskFolder": "Washed Cotton",
     "aliasUsed": false,

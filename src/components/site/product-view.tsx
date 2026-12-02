@@ -8,7 +8,7 @@ import { getAllProducts } from "@/data/products";
 import { sizeChartFor } from "@/data/sizing";
 import { addCartLine, openBagDrawer } from "@/lib/cart-store";
 import { formatCents } from "@/lib/format";
-import { PACK_TIERS, packRate, type PackSize } from "@/lib/order-summary";
+import { FOUNDER_NOTE, FOUNDER_RATE, PACK_TIERS, packRate, type PackSize } from "@/lib/order-summary";
 import { ProductCard, productImages } from "@/components/site/product-card";
 import { ProductGallery } from "@/components/site/product-gallery";
 
@@ -16,6 +16,7 @@ export function ProductView({ product }: { product: Product }) {
   const [color, setColor] = useState(product.representative.colorName);
   const [size, setSize] = useState<string | null>(null);
   const [packSize, setPackSize] = useState<PackSize>(1);
+  const [founderPack, setFounderPack] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "adding" | "added" | "error">("idle");
@@ -38,11 +39,13 @@ export function ProductView({ product }: { product: Product }) {
     addCartLine({
       slug: product.slug,
       name: product.name,
-      color,
+      color: product.packEligible && founderPack ? product.variants.map((item) => item.colorName).join(", ") : color,
       size,
       qty: 1,
-      packSize: product.packEligible ? packSize : 1,
+      packSize: product.packEligible && founderPack ? product.variants.length : product.packEligible ? packSize : 1,
       packEligible: product.packEligible,
+      founderPack: product.packEligible && founderPack,
+      founderColors: product.packEligible && founderPack ? product.variants.map((item) => item.colorName) : undefined,
       unitShelfCents: Math.round(product.price * 100),
       unitCostCents: Math.round(product.cost * 100),
       image: variant?.images[0] ?? product.representative.src,
@@ -51,12 +54,18 @@ export function ProductView({ product }: { product: Product }) {
     openBagDrawer();
   }
 
-  const chosenPack = product.packEligible ? packSize : 1;
-  const rate = product.packEligible ? packRate(chosenPack) : 1;
-  const shelfCents = Math.round(product.price * 100) * chosenPack;
+  const founderColors = product.variants.map((item) => ({
+    name: item.colorName,
+    src: item.images[0] || item.src || product.representative.src,
+  }));
+  const useFounder = product.packEligible && founderPack;
+  const chosenPack = product.packEligible && !useFounder ? packSize : 1;
+  const pieces = useFounder ? founderColors.length : chosenPack;
+  const rate = product.packEligible ? (useFounder ? FOUNDER_RATE : packRate(chosenPack)) : 1;
+  const unitCents = Math.round(product.price * 100);
+  const shelfCents = unitCents * pieces;
   const payCents = Math.round(shelfCents * rate);
   const chosenTier = PACK_TIERS.find((tier) => tier.size === chosenPack) ?? PACK_TIERS[0];
-  const unitCents = Math.round(product.price * 100);
   const frontImage = variant?.images[0] || variant?.src || product.representative.src;
   const addLabel =
     status === "added"
@@ -64,12 +73,16 @@ export function ProductView({ product }: { product: Product }) {
       : status === "adding"
         ? "Adding…"
         : !size
-          ? product.packEligible && chosenPack > 1
-            ? `Add ${chosenTier.label} to bag`
-            : "Add to bag"
-          : product.packEligible && chosenPack > 1
-            ? `Add ${chosenTier.label} to bag · ${formatCents(payCents)}`
-            : `Add to bag · ${formatCents(payCents)}`;
+          ? useFounder
+            ? "Add Founder's Pack to bag"
+            : product.packEligible && chosenPack > 1
+              ? `Add ${chosenTier.label} to bag`
+              : "Add to bag"
+          : useFounder
+            ? `Add Founder's Pack to bag · ${formatCents(payCents)}`
+            : product.packEligible && chosenPack > 1
+              ? `Add ${chosenTier.label} to bag · ${formatCents(payCents)}`
+              : `Add to bag · ${formatCents(payCents)}`;
 
   return (
     <main className="bg-white">
@@ -143,16 +156,19 @@ export function ProductView({ product }: { product: Product }) {
                     <button
                       key={tier.size}
                       type="button"
-                      onClick={() => setPackSize(tier.size)}
-                      aria-pressed={selected}
+                      onClick={() => {
+                        setFounderPack(false);
+                        setPackSize(tier.size);
+                      }}
+                      aria-pressed={selected && !useFounder}
                       className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                        selected ? "border-ink bg-bone" : "border-black/10 bg-white hover:border-ink/30"
+                        selected && !useFounder ? "border-ink bg-bone" : "border-black/10 bg-white hover:border-ink/30"
                       }`}
                     >
-                      <TeeStack src={frontImage} count={tier.size} />
+                      <TeeStack srcs={Array.from({ length: tier.size }, () => frontImage)} />
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{tier.label}</span>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="whitespace-nowrap text-sm font-medium">{tier.label}</span>
                           {tier.badge ? (
                             <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white">
                               {tier.badge}
@@ -181,7 +197,45 @@ export function ProductView({ product }: { product: Product }) {
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => setFounderPack(true)}
+                  aria-pressed={useFounder}
+                  className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                    useFounder ? "border-ink bg-bone" : "border-black/10 bg-white hover:border-ink/30"
+                  }`}
+                >
+                  <TeeStack srcs={founderColors.map((item) => item.src)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="whitespace-nowrap text-sm font-medium">Founder&apos;s Pack</span>
+                      <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white">
+                        Numbered
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-[11px] font-medium leading-4 text-ember">Save 20%</span>
+                    <span className="mt-1 block text-xs leading-5 text-ink/60">One of each color</span>
+                    <span className="block text-xs leading-5 text-ink/60">Founder&apos;s note and certificate</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-sm font-medium tabular-nums">
+                      {formatCents(Math.round((unitCents * founderColors.length * FOUNDER_RATE) / founderColors.length))} / tee
+                    </span>
+                    <span className="mt-0.5 block text-xs tabular-nums text-ink/60">
+                      {formatCents(Math.round(unitCents * founderColors.length * FOUNDER_RATE))}
+                    </span>
+                    <span className="block text-xs tabular-nums text-ink/40 line-through">
+                      {formatCents(unitCents * founderColors.length)}
+                    </span>
+                    <span className="block text-[11px] font-medium tabular-nums text-ember">
+                      Save {formatCents(unitCents * founderColors.length - Math.round(unitCents * founderColors.length * FOUNDER_RATE))}
+                    </span>
+                  </span>
+                </button>
               </div>
+              {useFounder ? (
+                <p className="mt-3 text-sm leading-6 text-ink/70">{FOUNDER_NOTE} The number is written when the order is placed.</p>
+              ) : null}
             </div>
           ) : null}
           <p className="mt-6 text-sm font-medium">Size: {size ?? "Select"}</p>
@@ -352,12 +406,12 @@ export function ProductView({ product }: { product: Product }) {
   );
 }
 
-function TeeStack({ src, count }: { src: string; count: number }) {
-  const size = count === 5 ? "h-12 w-6" : count === 3 ? "h-14 w-8" : "h-14 w-11";
+function TeeStack({ srcs }: { srcs: string[] }) {
+  const size = srcs.length >= 5 ? "h-12 w-6" : srcs.length >= 3 ? "h-14 w-8" : "h-14 w-11";
   return (
     <span className="flex shrink-0 items-end" aria-hidden>
-      {Array.from({ length: count }, (_, stackIndex) => (
-        <img key={stackIndex} src={src} alt="" className={`${size} object-contain`} />
+      {srcs.map((src, stackIndex) => (
+        <img key={`${src}-${stackIndex}`} src={src} alt="" className={`${size} object-contain`} />
       ))}
     </span>
   );

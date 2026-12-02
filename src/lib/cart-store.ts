@@ -9,8 +9,10 @@ export type CartLine = {
   color: string;
   size: string;
   qty: number;
-  packSize: 1 | 3 | 5;
+  packSize: number;
   packEligible: boolean;
+  founderPack?: boolean;
+  founderColors?: string[];
   unitShelfCents: number;
   unitCostCents: number;
   image?: string;
@@ -99,7 +101,12 @@ export function useCartLines() {
 export function addCartLine(line: Omit<CartLine, "id">) {
   const current = snapshot();
   const existing = current.find(
-    (item) => item.slug === line.slug && item.color === line.color && item.size === line.size && item.packSize === line.packSize,
+    (item) =>
+      item.slug === line.slug &&
+      item.color === line.color &&
+      item.size === line.size &&
+      item.packSize === line.packSize &&
+      Boolean(item.founderPack) === Boolean(line.founderPack),
   );
   if (existing) {
     write(current.map((item) => (item.id === existing.id ? { ...item, qty: item.qty + line.qty } : item)));
@@ -115,7 +122,7 @@ export function setCartQty(id: string, qty: number) {
 }
 
 export function setCartPack(id: string, packSize: 1 | 3 | 5) {
-  write(snapshot().map((item) => (item.id === id ? { ...item, packSize } : item)));
+  write(snapshot().map((item) => (item.id === id ? { ...item, packSize, founderPack: false, founderColors: undefined } : item)));
 }
 
 export function removeCartLine(id: string) {

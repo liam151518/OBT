@@ -9,6 +9,7 @@ import { api } from "../../../convex/_generated/api";
 import { BagDrawer } from "@/components/buying/bag-drawer";
 import { getAllProducts } from "@/data/products";
 import { openBagDrawer, useBagDrawer, useCartLines } from "@/lib/cart-store";
+import { pieceCount } from "@/lib/order-summary";
 
 const LINES = [
   "Your body is a temple. Honor it through how you live.",
@@ -284,7 +285,7 @@ function glassStyle(isChromium: boolean): CSSProperties {
 
 function BagCount() {
   const lines = useCartLines();
-  const count = lines.reduce((sum, line) => sum + line.qty * line.packSize, 0);
+  const count = pieceCount(lines);
   if (!count) return null;
   return (
     <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] font-semibold leading-none text-white">

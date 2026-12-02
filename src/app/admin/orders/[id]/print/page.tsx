@@ -29,7 +29,7 @@ export default async function PrintSlip({ params }: { params: Promise<{ id: stri
             <tr key={line._id}>
               <td>{line.quantity}</td>
               <td className="h-4 w-4 border border-black" />
-              <td>{line.productName} · {line.colorName} · {line.size}</td>
+              <td>{line.founderPack ? "Founder's Pack · " : ""}{line.productName} · {line.colorName} · {line.size}</td>
             </tr>
           ))}
         </tbody>

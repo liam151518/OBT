@@ -147,7 +147,9 @@ export default function CartPage() {
                             ) : null}
                           </div>
                         </div>
-                        {line.packEligible ? (
+                        {line.founderPack ? (
+                          <p className="mt-3 text-sm text-ink/70">Founder&apos;s Pack · one of each color · note and certificate</p>
+                        ) : line.packEligible ? (
                           <div className="mt-4 inline-flex max-w-full flex-wrap rounded-full bg-bone p-1">
                             {PACK_TIERS.map((pack) => (
                               <button

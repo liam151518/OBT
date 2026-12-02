@@ -54,7 +54,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/` | Home: ticker, hero video, all products, community row, brand story |
 | `/shop` | All products. `?category=` filters (for example `Tees`) |
 | `/shop/female`, `/shop/male` | Women shows an in-development notice and early-access form above the unisex pieces. Men is the same unisex grid. |
-| `/product/[slug]` | Product page. Photos sit on white, no gray frame, and swipe or arrow between shots. The Solid Color T-Shirt offers Single, 3-Pack (15% off), and 5-Pack (20% off). Add opens the slide-over bag. |
+| `/product/[slug]` | Product page. Photos sit on white, no gray frame, and swipe or arrow between shots. Both tees offer Single, 3-Pack (15% off), 5-Pack (20% off), and a Founder's Pack (one of each color, 20% off, numbered certificate). Add opens the slide-over bag. |
 | `/contact` | Form saved with `contact.submit`, and a ticket is opened for the desk |
 | `/policies` | Privacy, Returns, Terms, Accessibility |
 | `/ig` | Instagram placeholder |
@@ -113,9 +113,9 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 
 ## Catalog
 
-The live catalog is three unisex products in `src/data/products.ts`: Runner Cap (R450, cost R180), Solid Color T-Shirt (R550, cost R210, pack eligible), and Washed Cotton (R650, cost R260). Costs stay off the storefront. Photos come from `~/Desktop/OBT Product` and are white-ground; do not put them back in a gray frame. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. `Product Catalog.md` is that retired export. Shelf prices can be edited in `/admin/products`. Production Convex already has these three shelf prices.
+The live catalog is three unisex products in `src/data/products.ts`: Runner Cap (R450, cost R180), Solid Color T-Shirt (R550, cost R210, pack eligible), and Washed Cotton (R650, cost R260, pack eligible). Costs stay off the storefront. Photos come from `~/Desktop/OBT Product` and are white-ground; do not put them back in a gray frame. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. `Product Catalog.md` is that retired export. Shelf prices can be edited in `/admin/products`. Production Convex already has these three shelf prices.
 
-Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product page, the slide-over bag, `/cart`, and Stitch checkout. Single is full price. 3-Pack is 15% off (R467.50 a tee, R1,402.50, save R247.50). 5-Pack is 20% off (R440 a tee, R2,200, save R550, one tee free). There is no dedicated women's product yet. `/shop/female` says the line is in development and saves the email with `contact.submit`.
+Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product page, the slide-over bag, `/cart`, and Stitch checkout. Single is full price. 3-Pack is 15% off. 5-Pack is 20% off. Both tees are pack eligible. The Founder's Pack is one of each color at the same 20% rate (Washed Cotton R2,600, Solid Color T-Shirt R1,760). The order stores `founderPack` and the account receipt shows a numbered founder certificate. There is no dedicated women's product yet. `/shop/female` says the line is in development and saves the email with `contact.submit`.
 
 ## Do not
 

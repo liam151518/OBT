@@ -37,6 +37,7 @@ export const place = mutation({
         size: v.string(),
         qty: v.number(),
         packSize: v.number(),
+        founderPack: v.optional(v.boolean()),
         unitPrice: v.number(),
         unitCost: v.number(),
         lineTotalCents: v.number(),
@@ -122,6 +123,7 @@ export const place = mutation({
         quantity: line.qty * line.packSize,
         lineTotalCents: line.lineTotalCents,
         packSize: line.packSize,
+        founderPack: line.founderPack,
         image: line.image,
       });
     }

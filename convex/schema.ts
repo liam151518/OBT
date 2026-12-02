@@ -270,6 +270,7 @@ export default defineSchema({
     variantId: v.optional(v.string()),
     image: v.optional(v.string()),
     packSize: v.optional(v.number()),
+    founderPack: v.optional(v.boolean()),
     unitCost: v.optional(v.number()),
   })
     .index("by_order", ["orderId"])

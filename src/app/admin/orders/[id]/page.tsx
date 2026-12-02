@@ -32,7 +32,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
       <p>{data.order.address ? `${data.order.address.line}, ${data.order.address.city}, ${data.order.address.province} ${data.order.address.postalCode}` : "No address"}</p>
       {data.lines.map((line) => (
         <p key={line._id} className="flex justify-between text-sm tabular-nums">
-          <span>{line.productName} · {line.colorName} · {line.size} × {line.quantity}</span>
+          <span>{line.productName}{line.founderPack ? " · Founder's Pack" : ""} · {line.colorName} · {line.size} × {line.quantity}</span>
           <span>{formatCents(line.lineTotalCents)}</span>
         </p>
       ))}

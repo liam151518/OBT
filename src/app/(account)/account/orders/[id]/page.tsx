@@ -3,6 +3,7 @@ import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
 import { api } from "../../../../../../convex/_generated/api";
 import type { Id } from "../../../../../../convex/_generated/dataModel";
+import { FounderCertificate } from "@/components/buying/founder-certificate";
 import { formatCents } from "@/lib/format";
 import { orderStatusLabel } from "@/lib/order-status";
 
@@ -35,7 +36,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             {line.image ? <img src={line.image} alt="" className="h-20 w-16 object-contain" /> : <span className="h-20 w-16 bg-bone" />}
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{line.productName}</span>
-              <span className="mt-1 block text-sm text-ink/60">{line.colorName} · {line.size} × {line.quantity}</span>
+              <span className="mt-1 block text-sm text-ink/60">
+                {line.founderPack ? "Founder's Pack · " : ""}
+                {line.colorName} · {line.size} × {line.quantity}
+              </span>
             </span>
             <span className="text-sm tabular-nums">{formatCents(line.lineTotalCents)}</span>
           </li>
@@ -48,6 +52,16 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <dd className="font-serif text-2xl">{formatCents(data.order.totalCents)}</dd>
         </div>
       </dl>
+      {data.lines.filter((line) => line.founderPack).map((line) => (
+        <FounderCertificate
+          key={line._id}
+          reference={data.order.reference ?? "Order"}
+          product={line.productName}
+          size={line.size}
+          colors={line.colorName}
+          holder={data.order.payerName}
+        />
+      ))}
     </main>
   );
 }

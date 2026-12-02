@@ -214,7 +214,7 @@ export default function CheckoutPage() {
                   <span className="block text-sm font-medium">{line.name}</span>
                   <span className="mt-1 block text-sm text-ink/60">
                     {line.color} · {line.size}
-                    {line.packSize > 1 ? ` · ${packTier(line.packSize).label}` : ""} × {line.qty * line.packSize}
+                    {line.founderPack ? " · Founder's Pack" : line.packSize > 1 ? ` · ${packTier(line.packSize).label}` : ""} × {line.qty * line.packSize}
                   </span>
                 </span>
                 <span className="text-sm tabular-nums">{formatCents(line.lineTotalCents)}</span>

@@ -57,9 +57,13 @@ export function BagDrawer() {
                     </div>
                     <p className="mt-1 text-sm text-ink/60">
                       {line.color} · {line.size}
-                      {line.packSize > 1 ? ` · ${packTier(line.packSize).label} · ${line.packSize} tees` : ""}
+                      {line.founderPack
+                        ? " · Founder's Pack · one of each color"
+                        : line.packSize > 1
+                          ? ` · ${packTier(line.packSize).label} · ${line.packSize} tees`
+                          : ""}
                     </p>
-                    {line.packEligible && line.packSize === 1 && line.id ? (
+                    {line.packEligible && !line.founderPack && line.packSize === 1 && line.id ? (
                       <button
                         type="button"
                         onClick={() => {

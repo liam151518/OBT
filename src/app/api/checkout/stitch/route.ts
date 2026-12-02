@@ -2,8 +2,34 @@ import { fetchMutation, fetchQuery } from "convex/nextjs";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { api } from "../../../../../convex/_generated/api";
+import { getAllProducts } from "@/data/products";
 import { readKeepOffer } from "@/lib/keep-offer";
 import { orderSummary, type DeliveryMethod, type SummaryLine } from "@/lib/order-summary";
+
+function settlePacks(
+  lines: SummaryLine[],
+  live: Array<{ slug: string; packEligible: boolean; variants: Array<{ name: string }> }> | null,
+) {
+  const local = getAllProducts();
+  return lines.map((line) => {
+    const product = local.find((item) => item.slug === line.slug);
+    const row = live?.find((item) => item.slug === line.slug);
+    const packEligible = row ? row.packEligible : Boolean(product?.packEligible);
+    const names = (row?.variants.map((item) => item.name) ?? product?.variants.map((item) => item.colorName) ?? []).filter(Boolean);
+    const sent = line.founderColors ?? [];
+    const founder =
+      Boolean(line.founderPack) &&
+      packEligible &&
+      names.length > 1 &&
+      sent.length === names.length &&
+      names.every((name) => sent.includes(name));
+    if (!founder) {
+      const packSize = packEligible && (line.packSize === 1 || line.packSize === 3 || line.packSize === 5) ? line.packSize : 1;
+      return { ...line, packEligible, founderPack: false, founderColors: undefined, packSize };
+    }
+    return { ...line, packEligible: true, founderPack: true, founderColors: names, packSize: names.length };
+  });
+}
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
@@ -18,8 +44,9 @@ export async function POST(request: Request) {
   const keepOfferActive = readKeepOffer(jar.get("obt_keep_offer")?.value) === "active";
   const code = body.code ? await fetchQuery(api.desk.codePercent, { code: body.code }).catch(() => null) : null;
   const creditCents = body.userId ? await fetchQuery(api.checkout.creditForUser, { userId: body.userId }).catch(() => 0) : 0;
+  const live = await fetchQuery(api.catalog.listRange, {}).catch(() => null);
   const summary = orderSummary({
-    lines: body.lines,
+    lines: settlePacks(body.lines, live),
     deliveryMethod: body.method,
     codePercent: code?.percent ?? 0,
     codeKind: code?.kind ?? null,
@@ -57,6 +84,7 @@ export async function POST(request: Request) {
       size: line.size,
       qty: line.qty,
       packSize: line.packSize,
+      founderPack: line.founderPack,
       unitPrice: line.unitShelfCents,
       unitCost: line.unitCostCents,
       lineTotalCents: line.lineTotalCents,

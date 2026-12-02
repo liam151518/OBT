@@ -18,7 +18,7 @@ const PRICES: Record<string, { price: number; cost: number; packEligible: boolea
   "washed-cotton": {
     price: 650,
     cost: 260,
-    packEligible: false,
+    packEligible: true,
     summary: "A washed cotton tee with a lived-in hand.",
   },
 };
