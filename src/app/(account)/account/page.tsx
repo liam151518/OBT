@@ -55,16 +55,33 @@ export default async function AccountHome({
     currentUser(),
   ]);
 
-  const picks = orders.flatMap((order) =>
-    order.lines.map((line) => ({
-      key: `${order._id}-${line._id}`,
-      orderId: String(order._id),
-      slug: line.productSlug,
-      name: line.productName,
-      color: line.colorName,
-      size: line.size,
-      image: line.image || FALLBACK_THUMBS.get(line.productSlug),
-    })),
+  const paidOrders = orders.filter((order) =>
+    ["paid", "packing", "shipped", "delivered"].includes(order.status),
+  );
+  const reviewFor = (orderId: string, slug: string) =>
+    myReviews.find((review) => String(review.orderId) === orderId && review.productSlug === slug);
+  const picks = paidOrders.flatMap((order) =>
+    order.lines.map((line) => {
+      const existing = reviewFor(String(order._id), line.productSlug);
+      return {
+        key: `${order._id}-${line._id}`,
+        orderId: String(order._id),
+        slug: line.productSlug,
+        name: line.productName,
+        color: line.colorName,
+        size: line.size,
+        image: line.image || FALLBACK_THUMBS.get(line.productSlug),
+        reference: order.reference,
+        existing: existing
+          ? {
+              rating: existing.rating,
+              title: existing.title,
+              body: existing.body,
+              status: existing.status,
+            }
+          : null,
+      };
+    }),
   );
 
   async function saveProfile(formData: FormData) {
@@ -120,7 +137,8 @@ export default async function AccountHome({
     "use server";
     const session = await auth();
     if (!session.userId) return;
-    const [orderId, productSlug] = String(formData.get("pick") ?? "").split("::");
+    const orderId = String(formData.get("orderId") ?? "");
+    const productSlug = String(formData.get("slug") ?? "");
     if (!orderId || !productSlug) return;
     await fetchMutation(api.desk.submitReview, {
       userId: session.userId,
@@ -313,23 +331,6 @@ export default async function AccountHome({
           ) : (
             <ReviewComposer picks={picks} action={sendReview} />
           )}
-
-          {myReviews.length > 0 ? (
-            <div className="space-y-3">
-              <h2 className="font-serif text-2xl tracking-tight">Submitted reviews</h2>
-              {myReviews.map((r) => (
-                <article key={r._id} className="rounded-2xl border border-black/10 bg-white p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink">
-                      {r.title} · {r.rating}/5
-                    </span>
-                    <StatusPill status={r.status === "pending" ? "review_pending" : r.status} />
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-ink/75">{r.body}</p>
-                </article>
-              ))}
-            </div>
-          ) : null}
         </div>
       ) : null}
 

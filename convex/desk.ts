@@ -462,20 +462,34 @@ export const submitReview = mutation({
     body: v.string(),
   },
   handler: async (ctx, args) => {
-    if (args.body.trim().length < 24) throw new Error("Write at least 24 characters");
     const rating = Math.min(5, Math.max(1, Math.round(args.rating)));
     const customer = await ctx.db
       .query("customers")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .unique();
+    const order = await ctx.db.get(args.orderId);
+    if (!customer || !order || order.customerId !== customer._id) {
+      throw new Error("That order is not yours");
+    }
+    if (!["paid", "packing", "shipped", "delivered"].includes(order.status)) {
+      throw new Error("You can review a piece after it is paid");
+    }
+    const prior = (await ctx.db.query("reviews").collect()).find(
+      (review) =>
+        review.customerId === customer._id &&
+        review.orderId === args.orderId &&
+        review.productSlug === args.productSlug,
+    );
+    if (prior) return prior._id;
+    const note = args.body.trim();
     const now = Date.now();
     return await ctx.db.insert("reviews", {
       productSlug: args.productSlug,
-      customerId: customer?._id,
+      customerId: customer._id,
       orderId: args.orderId,
       rating,
-      title: args.title.trim(),
-      body: args.body.trim(),
+      title: args.title.trim() || (note ? note.slice(0, 48) : `${rating} ${rating === 1 ? "star" : "stars"}`),
+      body: note || "Rated this piece.",
       status: "pending",
       createdAt: now,
       updatedAt: now,
