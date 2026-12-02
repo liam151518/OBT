@@ -27,7 +27,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
         <p>Lifetime spend {formatCents(spend)}</p>
         <p>Paid orders {paid.length}</p>
         <p>Average {formatCents(paid.length ? spend / paid.length : 0)}</p>
-        <p>Items —</p>
+        <p>Items none</p>
       </div>
       <ul className="mt-6">
         {data.orders.map((order) => (

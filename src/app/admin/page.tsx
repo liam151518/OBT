@@ -37,9 +37,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     metrics: [
       ["Revenue", formatCents(sales.revenueCents), deltaPill(sales.revenueCents, sales.previousRevenueCents)],
       ["Orders paid", String(sales.paidOrders), deltaPill(sales.paidOrders, sales.previousPaidOrders)],
-      ["Avg order", formatCents(sales.paidOrders ? sales.revenueCents / sales.paidOrders : 0), "—"],
-      ["Visitors", "—", "—"],
-      ["Visit to paid", "—", "—"],
+      ["Avg order", formatCents(sales.paidOrders ? sales.revenueCents / sales.paidOrders : 0), ""],
+      ["Visitors", "None", ""],
+      ["Visit to paid", "None", ""],
     ].map(([label, value, delta]) => ({ label, value, delta, series: revenue })),
     current: revenue,
     previous: sales.hasPrevious ? sales.previousByDay.map((day) => day.cents) : [],
@@ -53,7 +53,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     provinces: PROVINCES.map((province) => sales.byProvince.find((row) => row.province === province) ?? { province, cents: 0 }),
     customers: `${sales.customerCount} customers`,
     opened: String(support.opened),
-    firstReply: support.firstReplyMinutes === null ? "—" : `${Math.round(support.firstReplyMinutes)}m`,
+    firstReply: support.firstReplyMinutes === null ? "None" : `${Math.round(support.firstReplyMinutes)}m`,
     calendar: support.calendar26Weeks,
   };
   return (

@@ -246,7 +246,7 @@ function LogoPill() {
     <GlassPill className="px-4 py-1.5" style={{ paddingLeft: 16, paddingRight: 16 }}>
       <Link
         href="/"
-        aria-label="One Body Temple — go to home"
+        aria-label="One Body Temple, go to home"
         className="block cursor-pointer transition-opacity duration-200 hover:opacity-80"
       >
         <Image

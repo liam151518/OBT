@@ -167,13 +167,13 @@ const COLUMNS: Record<SizingCategory, string[]> = {
 /** Per-category intro copy. One short paragraph explaining the cut. */
 const INTRO: Record<SizingCategory, string> = {
   tops:
-    "OBT tops run true-to-size with an athletic cut — relaxed through the shoulders, tapered at the waist so the fabric moves with the body, not against it. Size down for compression, size up for a roomier fit.",
+    "OBT tops run true-to-size with an athletic cut, relaxed through the shoulders and tapered at the waist so the fabric moves with the body, not against it. Size down for compression, size up for a roomier fit.",
   bottoms:
     "OBT bottoms are cut with a straight leg and a slight taper at the ankle. The waistband sits comfortably below the navel. Size up if you're between sizes for a more relaxed hip and thigh.",
   bras:
-    "OBT bras are designed for athletic support with a soft, stretchy band that breathes. Band size is the primary measurement — cup range is approximate. If you're between band sizes, size down for firmer support.",
+    "OBT bras are designed for athletic support with a soft, stretchy band that breathes. Band size is the primary measurement. Cup range is approximate. If you're between band sizes, size down for firmer support.",
   bodysuits:
-    "OBT bodysuits are form-fitting with a tailored cut through the torso. Bust and hip measurements matter as much as waist — size up if you're between sizes for more room through the hips.",
+    "OBT bodysuits are form-fitting with a tailored cut through the torso. Bust and hip measurements matter as much as waist. Size up if you're between sizes for more room through the hips.",
 };
 
 /** Per-category footnote. */
@@ -183,7 +183,7 @@ const NOTE: Record<SizingCategory, string> = {
   bottoms:
     "Body measurements in inches. Inseam length is consistent across sizes for each style (typically 30–32\"). See the product page on Tapstitch for the exact inseam.",
   bras:
-    "Band measurements in inches, cup sizes are approximate. Style and fabric stretch affect fit — see the product page on Tapstitch for material composition and care notes.",
+    "Band measurements in inches, cup sizes are approximate. Style and fabric stretch affect fit. See the product page on Tapstitch for material composition and care notes.",
   bodysuits:
     "Body measurements in inches. Bodysuits run fitted through the torso. See the product page on Tapstitch for exact garment dimensions and stretch factor.",
 };
@@ -200,7 +200,7 @@ export function sizeChartFor(
   if (productCategory.trim().toLowerCase() === "caps") {
     return {
       category: "tops",
-      heading: "Fit & sizing — Caps",
+      heading: "Fit and sizing: Caps",
       intro: "Offered in one size.",
       columns: ["Size"],
       rows: productSizes.map((size) => ({
@@ -235,14 +235,14 @@ export function sizeChartFor(
     if (existing) return { size, ...existing };
     return {
       size,
-      measurements: columns.map((label) => ({ label, range: "—" })),
-      fit: "—",
+      measurements: columns.map((label) => ({ label, range: "" })),
+      fit: "",
     };
   });
 
   return {
     category: cat,
-    heading: `Fit & sizing — ${labelForCategory(cat)}`,
+    heading: `Fit and sizing: ${labelForCategory(cat)}`,
     intro: INTRO[cat],
     columns,
     rows,

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   applicationName: "One Body Temple",
   title: {
     default: "One Body Temple",
-    template: "%s — One Body Temple",
+    template: "%s | One Body Temple",
   },
   description:
     "Premium apparel for people who believe the body is a gift: not to be neglected, not to be worshipped, but to be stewarded.",

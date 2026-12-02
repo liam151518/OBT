@@ -43,11 +43,11 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "What we collect, why we collect it, and what we never do with it.",
     paragraphs: [
       {
-        body: "OBT Apparel ('we', 'us', 'OBT') respects your privacy. This page explains what information we collect when you use our site, why we collect it, and what we do — and don't do — with it.",
+        body: "OBT Apparel ('we', 'us', 'OBT') respects your privacy. This page explains what information we collect when you use our site, why we collect it, and what we do, and don't do, with it.",
       },
       {
         heading: "Information you give us",
-        body: "When you place an order, create an account, or submit a form on this site (such as the contact form), we collect the information you provide — name, email, shipping address, and any message content. We use this information only to process your order, respond to your message, or deliver the service you signed up for.",
+        body: "When you place an order, create an account, or submit a form on this site (such as the contact form), we collect the information you provide: name, email, shipping address, and any message content. We use this information only to process your order, respond to your message, or deliver the service you signed up for.",
       },
       {
         heading: "Information we collect automatically",
@@ -76,7 +76,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       },
       {
         heading: "Eligibility",
-        body: "Items must be unworn, unwashed, and have all original tags attached. Final-sale items are clearly marked on the product page and cannot be returned. Bodysuits and undergarments are non-returnable once the hygiene seal is broken — please try these on over your own undergarments the first time.",
+        body: "Items must be unworn, unwashed, and have all original tags attached. Final-sale items are clearly marked on the product page and cannot be returned. Bodysuits and undergarments are non-returnable once the hygiene seal is broken. Please try these on over your own undergarments the first time.",
       },
       {
         heading: "How to start a return",
@@ -88,7 +88,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       },
       {
         heading: "Damaged or wrong items",
-        body: "If your order arrives damaged or you received the wrong item, email us a photo within 7 days of delivery and we'll send a replacement at no cost — no need to return the original.",
+        body: "If your order arrives damaged or you received the wrong item, email us a photo within 7 days of delivery and we'll send a replacement at no cost. No need to return the original.",
       },
     ],
   },
@@ -113,7 +113,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       },
       {
         heading: "Intellectual property",
-        body: "Everything on this site — designs, photography, copy, code, the OBT wordmark and logos — is owned by OBT Apparel or our licensors. Please don't reproduce it without permission.",
+        body: "Everything on this site (designs, photography, copy, code, the OBT wordmark and logos) is owned by OBT Apparel or our licensors. Please don't reproduce it without permission.",
       },
       {
         heading: "Disclaimers & liability",
@@ -134,11 +134,11 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "We're building this site to be usable by everyone. Here's where we are and how to flag issues.",
     paragraphs: [
       {
-        body: "We believe a premium product deserves a premium experience for everyone. OBT Apparel is designed and built to meet WCAG 2.1 Level AA — the international standard for digital accessibility.",
+        body: "We believe a premium product deserves a premium experience for everyone. OBT Apparel is designed and built to meet WCAG 2.1 Level AA, the international standard for digital accessibility.",
       },
       {
         heading: "What we've done",
-        body: "Every interactive element is keyboard-reachable. Text contrast meets or exceeds AA ratios on every surface. Form fields have visible labels, not just placeholders. Buttons announce themselves to screen readers with descriptive aria-labels. The animated background on this site respects the prefers-reduced-motion preference — if your device is set to reduce motion, the animation stops.",
+        body: "Every interactive element is keyboard-reachable. Text contrast meets or exceeds AA ratios on every surface. Form fields have visible labels, not just placeholders. Buttons announce themselves to screen readers with descriptive aria-labels. The animated background on this site respects the prefers-reduced-motion preference. If your device is set to reduce motion, the animation stops.",
       },
       {
         heading: "What's still in progress",

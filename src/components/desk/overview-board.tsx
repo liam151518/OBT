@@ -62,7 +62,7 @@ export function OverviewBoard({ model, live }: { model: OverviewModel; live?: bo
         </Card>
         <Card className="xl:col-span-12">
           <CardHeader><CardTitle>Funnel</CardTitle></CardHeader>
-          <CardContent>{model.funnel ? <Funnel steps={model.funnel} /> : <p className="text-sm text-ink/60">—</p>}</CardContent>
+          <CardContent>{model.funnel ? <Funnel steps={model.funnel} /> : <p className="text-sm text-ink/60">None yet</p>}</CardContent>
           <CardFooter><span>Ordered counts. Raw stays in the label.</span></CardFooter>
         </Card>
         <Card className="xl:col-span-4">

@@ -14,11 +14,11 @@ function model(title: string, values: number[], funnel: OverviewModel["funnel"])
   return {
     title,
     metrics: [
-      { label: "Revenue", value: total ? `R${(total / 100).toFixed(0)}` : "R0", delta: total ? "+12%" : "—", series: values },
-      { label: "Orders paid", value: total ? "18" : "0", delta: total ? "+4%" : "—", series: values },
-      { label: "Avg order", value: total ? "R650" : "R0", delta: "—", series: values },
-      { label: "Visitors", value: total ? "240" : "0", delta: "—", series: values },
-      { label: "Visit to paid", value: total ? "7%" : "—", delta: "—", series: values },
+      { label: "Revenue", value: total ? `R${(total / 100).toFixed(0)}` : "R0", delta: total ? "+12%" : "", series: values },
+      { label: "Orders paid", value: total ? "18" : "0", delta: total ? "+4%" : "", series: values },
+      { label: "Avg order", value: total ? "R650" : "R0", delta: "", series: values },
+      { label: "Visitors", value: total ? "240" : "0", delta: "", series: values },
+      { label: "Visit to paid", value: total ? "7%" : "None", delta: "", series: values },
     ],
     current: values,
     previous: values.map((value) => Math.round(value * 0.6)),
@@ -39,7 +39,7 @@ function model(title: string, values: number[], funnel: OverviewModel["funnel"])
     provinces: total ? provinces : provinces.map((row) => ({ ...row, cents: 0 })),
     customers: total ? "42 customers" : "0 customers",
     opened: total ? "6" : "0",
-    firstReply: total ? "18m" : "—",
+    firstReply: total ? "18m" : "None",
     calendar: total ? calendar : calendar.map((day) => ({ ...day, count: 0 })),
   };
 }

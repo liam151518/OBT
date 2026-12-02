@@ -1,7 +1,7 @@
 export const RECOGNISED_STATUSES = ["paid", "packing", "shipped", "delivered"] as const;
 
 export function deltaPill(current: number, previous: number | null) {
-  if (previous === null || previous === 0) return "—";
+  if (previous === null || previous === 0) return "";
   const change = Math.round(((current - previous) / previous) * 100);
   if (change > 0) return `+${change}%`;
   return `${change}%`;

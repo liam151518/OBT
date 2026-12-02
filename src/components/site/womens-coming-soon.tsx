@@ -31,7 +31,7 @@ export function WomensComingSoon() {
     <section className="rounded-3xl border border-black/10 bg-bone p-7 sm:p-10">
       <p className="text-[11px] uppercase tracking-[0.18em] text-ember">In development · Coming real soon</p>
       <h2 className="mt-3 max-w-xl font-serif text-4xl leading-tight tracking-tight sm:text-5xl">
-        The Women&apos;s line is in development — coming real soon.
+        The Women&apos;s line is in development. Coming real soon.
       </h2>
       <p className="mt-4 max-w-xl text-base leading-7 text-ink/75">
         Dedicated women&apos;s silhouettes are in pattern and fit. The cut is being finished before it is offered.

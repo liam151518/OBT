@@ -384,7 +384,7 @@ export function ProductDetail({ product }: Props) {
                 >
                   <Image
                     src={src}
-                    alt={`${product.name} — ${activeVariant.colorName} (image ${i + 1} of ${activeImages.length})`}
+                    alt={`${product.name}, ${activeVariant.colorName} (image ${i + 1} of ${activeImages.length})`}
                     fill
                     priority={i === 0}
                     sizes="(min-width: 768px) 70vh, 90vw"

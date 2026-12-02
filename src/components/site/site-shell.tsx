@@ -165,7 +165,7 @@ export function SiteShell({
             >
               Menu
             </button>
-            <Link href="/" aria-label="One Body Temple — home" className="shrink-0">
+            <Link href="/" aria-label="One Body Temple home" className="shrink-0">
               <img
                 src={overHero ? "/obt-wordmark-white.svg" : "/obt-wordmark-black.svg"}
                 alt=""
@@ -392,7 +392,7 @@ function SiteFooter() {
       <div className="mx-auto max-w-[1400px] px-6 py-16 sm:px-10">
         <div className="flex flex-col gap-14 lg:flex-row lg:gap-16">
           <div className="max-w-xs">
-            <Link href="/" aria-label="One Body Temple — home" className="inline-block">
+            <Link href="/" aria-label="One Body Temple home" className="inline-block">
               <img
                 src="/obt-wordmark-white.svg"
                 alt=""
