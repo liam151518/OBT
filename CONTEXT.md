@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 1032 nodes, 2678 edges, 51 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 at `51deed3`: 1032 nodes, 2678 edges, 51 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
