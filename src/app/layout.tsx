@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Inter, Libre_Baskerville } from "next/font/google";
 import { ConvexClientProvider } from "@/components/convex-provider";
+import { PostHogIdentity } from "@/components/site/posthog-identity";
 import "./globals.css";
 
 const sans = Inter({
@@ -39,6 +40,7 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${display.variable} h-full antialiased`}>
       <body className="min-h-full bg-white font-sans text-ink">
         <ClerkProvider>
+          <PostHogIdentity />
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ClerkProvider>
       </body>

@@ -9,7 +9,7 @@ export type TrafficSnapshot = {
 
 export async function trafficSnapshot(): Promise<TrafficSnapshot> {
   const key = process.env.POSTHOG_PERSONAL_API_KEY;
-  const host = process.env.POSTHOG_HOST ?? "https://us.posthog.com";
+  const host = process.env.POSTHOG_HOST ?? "https://eu.posthog.com";
   const project = process.env.POSTHOG_PROJECT_ID;
   if (!key || !project) {
     return { available: false, notice: "Analytics are not connected.", channels: [], pages: [] };
