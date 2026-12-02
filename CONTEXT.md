@@ -61,7 +61,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/ig` | Instagram placeholder |
 | `/cart` | Standalone buying room. Two-column bag with white-ground photos, pack selector, keep-offer, two-stage delivery/credit progress, and promo code input. |
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in required. SA address combobox, custom province select, Standard/Insured/Founder delivery cards, itemized invoice. |
-| `/account` | Standalone customer room (desktop rail, mobile top bar & bottom dock). Orders, newsletter, messages, reviews, profile, store credit, and link to The Desk for staff. |
+| `/account` | Standalone customer room. A fixed full-height left menu holds the wordmark, a gradient profile, and Orders, Ekklesia, Support, Reviews, and Profile. Only the page on the right scrolls. |
 | `/sign-in`, `/sign-up` | Standalone auth header. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
 | `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid & print slip, customers & loyalty, support SLA, reviews, pricing/catalogue editor, affiliates, payouts, banners. Requires admin email + TOTP at `/admin/mfa`. |
 | `/affiliate` | Standalone `.portal` partner room: SHA-256 agreement signing, isolated bank vault, +10% store credit or EFT payout requests, commission ledger. |

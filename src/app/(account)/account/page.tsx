@@ -20,7 +20,17 @@ export default async function AccountHome({
   searchParams: Promise<{ section?: string }>;
 }) {
   const { userId } = await auth();
-  const section = (await searchParams).section ?? "orders";
+  const requested = (await searchParams).section ?? "orders";
+  const section =
+    requested === "newsletter" || requested === "ekklesia"
+      ? "ekklesia"
+      : requested === "messages" || requested === "support"
+        ? "support"
+        : requested === "reviews" || requested === "profile"
+          ? requested
+          : "orders";
+  const title =
+    section === "ekklesia" ? "Ekklesia" : section === "support" ? "Support" : section[0].toUpperCase() + section.slice(1);
 
   if (!userId) {
     return (
@@ -28,7 +38,7 @@ export default async function AccountHome({
         <h1 className="font-serif text-4xl tracking-tight">Orders</h1>
         <a
           href="/sign-in?redirect_url=/account"
-          className="mt-6 inline-flex h-11 items-center rounded-xl bg-ember px-6 text-sm font-semibold text-white"
+          className="mt-6 inline-flex h-11 items-center rounded-xl bg-ink px-6 text-sm font-semibold text-white"
         >
           Sign in
         </a>
@@ -133,7 +143,7 @@ export default async function AccountHome({
 
   return (
     <main className="space-y-6">
-      <h1 className="font-serif text-4xl tracking-tight capitalize">{section}</h1>
+      <h1 className="font-serif text-4xl tracking-tight">{title}</h1>
 
       {/* ORDERS */}
       {section === "orders" ? (
@@ -185,10 +195,10 @@ export default async function AccountHome({
       ) : null}
 
       {/* NEWSLETTER (read-only broadcasts) */}
-      {section === "newsletter" ? (
+      {section === "ekklesia" ? (
         posts.length === 0 ? (
           <div className="rounded-2xl border border-black/10 bg-bone/55 p-10">
-            <h2 className="font-serif text-2xl tracking-tight">No posts right now</h2>
+            <h2 className="font-serif text-2xl tracking-tight">Nothing gathered yet</h2>
           </div>
         ) : (
           <div className="space-y-4">
@@ -207,7 +217,7 @@ export default async function AccountHome({
                   <div className="mt-4 flex items-center gap-3">
                     <CopyCode code={post.code} />
                     {post.discountPercent ? (
-                      <span className="tabular text-xs font-semibold text-ember">
+                      <span className="tabular text-xs font-semibold text-ink">
                         {post.discountPercent}% off at checkout
                       </span>
                     ) : null}
@@ -220,11 +230,11 @@ export default async function AccountHome({
       ) : null}
 
       {/* MESSAGES */}
-      {section === "messages" ? (
+      {section === "support" ? (
         <div className="space-y-6">
           {tickets.length === 0 ? (
             <div className="rounded-2xl border border-black/10 bg-bone/55 p-8">
-              <h2 className="font-serif text-2xl tracking-tight">No messages yet</h2>
+              <h2 className="font-serif text-2xl tracking-tight">No support yet</h2>
             </div>
           ) : (
             <div className="space-y-4">
@@ -271,7 +281,7 @@ export default async function AccountHome({
                       name="body"
                       required
                       placeholder="Write a reply…"
-                      className="h-10 flex-1 rounded-xl border border-black/15 bg-white px-3.5 text-sm outline-none focus:border-ember"
+                      className="h-10 flex-1 rounded-xl border border-black/15 bg-white px-3.5 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     />
                     <button
                       type="submit"

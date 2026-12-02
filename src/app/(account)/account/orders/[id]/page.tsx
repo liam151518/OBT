@@ -111,7 +111,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         {(order.packSavingsCents ?? 0) > 0 ? (
           <div className="flex justify-between">
             <dt className="text-ink/70">Pack saving</dt>
-            <dd className="font-medium text-ember">-{formatCents(order.packSavingsCents ?? 0)}</dd>
+            <dd className="font-medium text-ink">-{formatCents(order.packSavingsCents ?? 0)}</dd>
           </div>
         ) : null}
         {(order.discountCents ?? 0) > 0 ? (
@@ -121,13 +121,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 ? "Keep-offer (5%)"
                 : `Code${order.affiliateCode ? ` (${order.affiliateCode})` : ""}`}
             </dt>
-            <dd className="font-medium text-ember">-{formatCents(order.discountCents ?? 0)}</dd>
+            <dd className="font-medium text-ink">-{formatCents(order.discountCents ?? 0)}</dd>
           </div>
         ) : null}
         {(order.creditSpentCents ?? 0) > 0 ? (
           <div className="flex justify-between">
             <dt className="text-ink/70">Store credit</dt>
-            <dd className="font-medium text-ember">-{formatCents(order.creditSpentCents ?? 0)}</dd>
+            <dd className="font-medium text-ink">-{formatCents(order.creditSpentCents ?? 0)}</dd>
           </div>
         ) : null}
         {typeof order.shippingCents === "number" ? (

@@ -64,7 +64,7 @@ export function ReviewComposer({
                 }}
                 className={`flex items-center gap-3 rounded-xl border p-3 text-left text-sm transition ${
                   active
-                    ? "border-ember bg-white ring-1 ring-ember"
+                    ? "border-ink bg-white ring-1 ring-ink"
                     : "border-black/10 bg-white hover:border-black/25"
                 }`}
               >
@@ -101,7 +101,7 @@ export function ReviewComposer({
               <svg
                 viewBox="0 0 20 20"
                 className={`h-6 w-6 ${
-                  star <= rating ? "fill-ember text-ember" : "fill-black/15 text-black/15"
+                  star <= rating ? "fill-ink text-ink" : "fill-black/15 text-black/15"
                 }`}
               >
                 <path d="m10 2 2.3 4.7 5.2.8-3.8 3.6.9 5.2L10 13.8l-4.6 2.5.9-5.2L2.5 7.5l5.2-.8L10 2Z" />
@@ -118,7 +118,7 @@ export function ReviewComposer({
           required
           minLength={3}
           placeholder="How it fits and wears"
-          className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
+          className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
         />
       </label>
 
@@ -135,14 +135,14 @@ export function ReviewComposer({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder="Share how the fabric, cut, and sizing hold up in training…"
-          className="mt-1.5 w-full rounded-xl border border-black/15 bg-white p-3.5 text-sm font-normal outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
+          className="mt-1.5 w-full rounded-xl border border-black/15 bg-white p-3.5 text-sm font-normal outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
         />
       </label>
 
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          className="h-11 rounded-xl bg-ember px-6 text-sm font-semibold text-white transition hover:opacity-95"
+          className="h-11 rounded-xl bg-ink px-6 text-sm font-semibold text-white transition hover:bg-black"
         >
           Submit review
         </button>
@@ -181,7 +181,7 @@ export function ProfileFormClient({
   const [saved, setSaved] = useState(false);
 
   const inputCls =
-    "mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none transition focus:border-ember focus:ring-2 focus:ring-ember/25";
+    "mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/15";
 
   return (
     <div className="space-y-6">
@@ -258,7 +258,7 @@ export function ProfileFormClient({
           <SwitchToggle
             name="newsletter"
             defaultChecked={defaultNewsletter}
-            label="Receive member newsletter dispatches"
+            label="Send Ekklesia to this email"
           />
 
           <div className="flex items-center gap-3">
@@ -301,7 +301,7 @@ export function NewMessageForm({
 }) {
   return (
     <form action={action} className="space-y-4 rounded-2xl border border-black/10 bg-bone/55 p-6">
-      <h3 className="font-serif text-2xl tracking-tight">New message</h3>
+      <h3 className="font-serif text-2xl tracking-tight">New support</h3>
       <input type="hidden" name="email" value={email} />
 
       {orderOptions.length > 1 ? (
@@ -322,7 +322,7 @@ export function NewMessageForm({
           name="subject"
           required
           placeholder="Order question, sizing, or delivery"
-          className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
+          className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm font-normal outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
         />
       </label>
 
@@ -333,7 +333,7 @@ export function NewMessageForm({
           required
           minLength={2}
           rows={4}
-          className="mt-1.5 w-full rounded-xl border border-black/15 bg-white p-3.5 text-sm font-normal outline-none focus:border-ember focus:ring-2 focus:ring-ember/25"
+          className="mt-1.5 w-full rounded-xl border border-black/15 bg-white p-3.5 text-sm font-normal outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
         />
       </label>
 
