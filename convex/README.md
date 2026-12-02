@@ -1,3 +1,7 @@
+# Convex functions
+
+The project map is `CONTEXT.md`. Production is `qualified-anteater-360`. Do not run `products:seed`. Shelf prices are `npx convex run catalog:applyShelfPrices --prod`.
+
 # Welcome to your Convex functions directory!
 
 Write your Convex functions here.

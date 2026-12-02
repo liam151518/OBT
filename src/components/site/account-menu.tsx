@@ -1,4 +1,5 @@
-import { Show, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, UserButton } from "@clerk/nextjs";
+import Link from "next/link";
 import { Suspense } from "react";
 
 function AccountIcon() {
@@ -14,17 +15,14 @@ export function AccountMenu() {
   return (
     <Suspense>
       <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button
-            type="button"
-            aria-label="Sign in"
-            className="grid h-10 w-10 place-items-center rounded-full hover:opacity-60"
-          >
-            <AccountIcon />
-          </button>
-        </SignInButton>
+        <Link href="/sign-in" aria-label="Sign in" className="grid h-10 w-10 place-items-center rounded-full hover:opacity-60">
+          <AccountIcon />
+        </Link>
       </Show>
       <Show when="signed-in">
+        <Link href="/account" className="hidden px-2 text-sm sm:inline">
+          Account
+        </Link>
         <div className="grid h-10 w-10 place-items-center">
           <UserButton />
         </div>

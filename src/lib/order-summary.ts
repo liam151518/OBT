@@ -2,6 +2,7 @@ export type PackSize = 1 | 3 | 5;
 export type DeliveryMethod = "standard" | "insured" | "founder";
 
 export type SummaryLine = {
+  id?: string;
   slug: string;
   name: string;
   color: string;
@@ -43,10 +44,22 @@ const FREE_STANDARD = 100_000;
 const CREDIT_THRESHOLD = 180_000;
 const CREDIT_GRANT = 15_000;
 
+export function pieceCount(lines: Array<{ qty: number; packSize: number }>) {
+  return lines.reduce((sum, line) => sum + line.qty * line.packSize, 0);
+}
+
+export const PACK_TIERS = [
+  { size: 1 as const, label: "Single", discountPercent: 0, rate: 1, subtitle: "1 tee", badge: null },
+  { size: 3 as const, label: "3-Pack", discountPercent: 15, rate: 0.85, subtitle: "3 tees · Free standard delivery", badge: null },
+  { size: 5 as const, label: "5-Pack", discountPercent: 20, rate: 0.8, subtitle: "5 tees · 1 tee free · R150 credit", badge: "Best value" },
+] as const;
+
+export function packTier(packSize: PackSize) {
+  return PACK_TIERS.find((tier) => tier.size === packSize) ?? PACK_TIERS[0];
+}
+
 export function packRate(packSize: PackSize) {
-  if (packSize === 3) return 0.9;
-  if (packSize === 5) return 0.92;
-  return 1;
+  return packTier(packSize).rate;
 }
 
 export function shippingCents(goodsAfterCreditCents: number, method: DeliveryMethod | null | undefined) {

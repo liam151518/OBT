@@ -5,7 +5,7 @@ Read this first in a new chat. It is the current map of the project. Brand voice
 **Repo:** https://github.com/liam151518/OBT.git (`main`, public)
 **Name:** One Body Temple (OBT)
 **Live site:** https://onebodytemple.co.za and https://www.onebodytemple.co.za
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ## What this is
 
@@ -26,8 +26,9 @@ A premium apparel storefront. The body is a gift to steward, not neglect and not
 ## Stack
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4
-- Convex for products, guest cart, and contact submissions
-- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`). `convex/lib/auth.ts` still does not read the Clerk session, so the cart stays a guest cart until that seam is connected.
+- Convex for the catalog, orders, customers, store credit, support, reviews, broadcasts, banners, and affiliates. Contact submissions also open a ticket.
+- Clerk (`@clerk/nextjs`) for customer sign-in. Development app is `OBT` (`app_3MsZ43PiePBfZ2M72wgow7yLW7K`), instance `ins_3MsZ42ReGLkwDA7uTZlAFBoC31V`. A production Clerk instance is not configured. The issuer on Convex production is `https://relaxing-jawfish-7370.clerk.accounts.dev`.
+- The bag is local: `localStorage` key `obt.bag.v1` in `src/lib/cart-store.ts`. Adding a piece opens the slide-over bag. Checkout creates the Convex order.
 - The storefront is hosted on Vercel. The database stays on Convex. Email stays on domains.co.za. Do not move the app or the database onto the cPanel hosting package.
 
 ## Commands
@@ -52,19 +53,20 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 |---|---|
 | `/` | Home: ticker, hero video, all products, community row, brand story |
 | `/shop` | All products. `?category=` filters (for example `Tees`) |
-| `/shop/female`, `/shop/male` | Women / Men |
-| `/product/[slug]` | Product page: gallery, colors, sizes, add to cart, size chart, related pieces |
-| `/contact` | Form saved with `contact.submit` |
+| `/shop/female`, `/shop/male` | Women shows an in-development notice and early-access form above the unisex pieces. Men is the same unisex grid. |
+| `/product/[slug]` | Product page. Photos sit on white, no gray frame, and swipe or arrow between shots. The Solid Color T-Shirt offers Single, 3-Pack (15% off), and 5-Pack (20% off). Add opens the slide-over bag. |
+| `/contact` | Form saved with `contact.submit`, and a ticket is opened for the desk |
 | `/policies` | Privacy, Returns, Terms, Accessibility |
 | `/ig` | Instagram placeholder |
-| `/cart`, `/checkout`, `/checkout/return` | Dark buying rooms. Checkout requires a Clerk account. |
-| `/account` | Dark account room: orders, newsletter, messages, reviews, profile |
-| `/sign-in`, `/sign-up` | Dark Clerk email and password rooms |
+| `/cart` | Standalone bag. No shop header or footer. Empty bag hides the zero total and shows the three products. |
+| `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in is required. Same buying header as the bag. |
+| `/account` | Shop chrome. Orders, newsletter, messages, reviews, profile. Store credit is shown in the header. |
+| `/sign-in`, `/sign-up` | Shop chrome. Custom email and password forms, not the Clerk modal. |
 | `/admin` | Staff desk. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
-| `/affiliate` | Partner portal |
+| `/affiliate` | Partner portal, inside the shop chrome |
 | `/design-preview` | Desk visual fixtures. Disallowed in robots |
 
-Shared chrome for the shop is `src/components/site/site-shell.tsx` (ticker, frosted nav, search, bag link to `/cart`, footer). The buying, account, auth, and desk rooms do not use that chrome.
+Shop, account, sign-in, and the affiliate page use `src/components/site/site-shell.tsx` through `src/components/site/shop-frame.tsx` (ticker, frosted nav, search, bag button, footer). The bag button opens `src/components/buying/bag-drawer.tsx`. The bag, checkout, and return use `src/components/buying/buying-chrome.tsx` and do not use the shop header or footer. The desk has its own light chrome.
 
 ## Hosting
 
@@ -96,8 +98,8 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 - Local dev: `.env.local` points at the dev deployment `agreeable-dotterel-585`
 - Production env for Vercel is in `.env.production.local` (gitignored): `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`
 - Tables include the original catalog tables plus `customers`, `customerCredits`, `tickets`, `ticketMessages`, `reviews`, `broadcasts`, `banners`, `affiliates`, and `payouts`
-- Bag key: `localStorage` `obt.bag.v1` via `src/lib/cart-store.ts`
-- Staff calls use `CONVEX_SERVER_SECRET` on both Convex production and Vercel. `ADMIN_EMAILS` and `DESK_MFA_SECRET` live on Vercel
+- Bag key: `localStorage` `obt.bag.v1`. Money math is `src/lib/order-summary.ts` (ZAR cents). Shelf prices are major rand. Recognised revenue is paid, packing, shipped, and delivered.
+- Staff calls use `CONVEX_SERVER_SECRET` on both Convex production and Vercel. `ADMIN_EMAILS` (`liamxandersantos@gmail.com`) and `DESK_MFA_SECRET` live on Vercel. Do not print those secrets.
 - Push functions: `npx convex deploy --yes`. Shelf prices: `npx convex run catalog:applyShelfPrices --prod`. Do not run `products:seed`
 
 ## Brand (short)
@@ -111,7 +113,9 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 
 ## Catalog
 
-The live catalog is three unisex products in `src/data/products.ts`: Runner Cap (R450), Solid Color T-Shirt (R550, pack eligible), and Washed Cotton (R650). Costs stay server-side. Photos come from `~/Desktop/OBT Product`. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. Shelf prices can be edited in `/admin/products`.
+The live catalog is three unisex products in `src/data/products.ts`: Runner Cap (R450, cost R180), Solid Color T-Shirt (R550, cost R210, pack eligible), and Washed Cotton (R650, cost R260). Costs stay off the storefront. Photos come from `~/Desktop/OBT Product` and are white-ground; do not put them back in a gray frame. Rebuild with `python3 scripts/build-desktop-catalog.py`. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. `Product Catalog.md` is that retired export. Shelf prices can be edited in `/admin/products`. Production Convex already has these three shelf prices.
+
+Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product page, the slide-over bag, `/cart`, and Stitch checkout. Single is full price. 3-Pack is 15% off (R467.50 a tee, R1,402.50, save R247.50). 5-Pack is 20% off (R440 a tee, R2,200, save R550, one tee free). There is no dedicated women's product yet. `/shop/female` says the line is in development and saves the email with `contact.submit`.
 
 ## Do not
 
@@ -123,6 +127,7 @@ The live catalog is three unisex products in `src/data/products.ts`: Runner Cap 
 ## Known placeholders
 
 - Hero film: `public/hero/placeholder-pin.mp4` (short, low resolution). Replace the file when the real brand film exists.
+- Dedicated women's silhouettes are not in the catalog yet. The Women's shop page is the notice and the waitlist.
 - Payment uses Stitch when `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET` are set. Without them, checkout finishes on a test return URL and does not mark the order paid.
 - Account sign-in uses the Clerk development instance. A production Clerk instance is not configured yet.
 - Instagram is a coming-soon page.

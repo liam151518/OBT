@@ -21,6 +21,8 @@ const EMPTY: CartLine[] = [];
 let cache: CartLine[] = EMPTY;
 let ready = false;
 const listeners = new Set<() => void>();
+let drawerOpen = false;
+const drawerListeners = new Set<() => void>();
 
 function emit() {
   for (const listener of listeners) listener();
@@ -56,6 +58,31 @@ function snapshot() {
     ready = true;
   }
   return cache;
+}
+
+function emitDrawer() {
+  for (const listener of drawerListeners) listener();
+}
+
+export function openBagDrawer() {
+  drawerOpen = true;
+  emitDrawer();
+}
+
+export function closeBagDrawer() {
+  drawerOpen = false;
+  emitDrawer();
+}
+
+export function useBagDrawer() {
+  return useSyncExternalStore(
+    (listener) => {
+      drawerListeners.add(listener);
+      return () => drawerListeners.delete(listener);
+    },
+    () => drawerOpen,
+    () => false,
+  );
 }
 
 export function useCartLines() {

@@ -9,5 +9,11 @@ export default async function ShopPage({ searchParams }: Props) {
   const all = await withLivePrices(getAllProducts());
   const products = category ? all.filter((product) => product.category === category) : all;
 
-  return <ShopView title={category ?? "All products"} products={products} />;
+  return (
+    <ShopView
+      title={category ?? "All products"}
+      products={products}
+      activeHref={category ? `/shop?category=${category}` : "/shop"}
+    />
+  );
 }

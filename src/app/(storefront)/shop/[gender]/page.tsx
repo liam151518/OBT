@@ -12,6 +12,8 @@ export default async function GenderShopPage({ params }: Props) {
   return (
     <ShopView
       title={gender === "female" ? "Women" : "Men"}
+      gender={gender}
+      activeHref={`/shop/${gender}`}
       products={await withLivePrices(getProductsByGender(gender))}
     />
   );

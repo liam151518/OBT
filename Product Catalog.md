@@ -1,8 +1,10 @@
 # OBT — Product Catalog Reference
 
-> **Purpose:** Single source of truth for the OBT product line. Read this before placing any product on the site. It is **context only** — never ship to production.
+> **Retired.** This file is the old Tapstitch export (46 products). Do not place those products on the site. The live catalog is the three products in `src/data/products.ts`: Runner Cap, Solid Color T-Shirt, and Washed Cotton. See `CONTEXT.md`.
 >
-> **Authoritative source:** `~/Desktop/New Catalog.csv` (Tapstitch export). Updated by Liam whenever the product line changes.
+> **Purpose:** Archive of the old line. It is **context only** — never ship to production.
+>
+> **Old source:** `~/Desktop/New Catalog.csv` (Tapstitch export).
 >
 > **Related context:** `Philisophy and Copy.md` (brand voice), `DEV_LOG.md` (project state).
 

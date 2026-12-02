@@ -6,14 +6,16 @@ import { useMemo, useState } from "react";
 import type { Product } from "@/data/products";
 import { getAllProducts } from "@/data/products";
 import { sizeChartFor } from "@/data/sizing";
-import { addCartLine } from "@/lib/cart-store";
-import { formatMajor } from "@/lib/format";
+import { addCartLine, openBagDrawer } from "@/lib/cart-store";
+import { formatCents } from "@/lib/format";
+import { PACK_TIERS, packRate, type PackSize } from "@/lib/order-summary";
 import { ProductCard, productImages } from "@/components/site/product-card";
+import { ProductGallery } from "@/components/site/product-gallery";
 
 export function ProductView({ product }: { product: Product }) {
   const [color, setColor] = useState(product.representative.colorName);
   const [size, setSize] = useState<string | null>(null);
-  const [packSize, setPackSize] = useState<1 | 3 | 5>(1);
+  const [packSize, setPackSize] = useState<PackSize>(1);
   const [imageIndex, setImageIndex] = useState(0);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "adding" | "added" | "error">("idle");
@@ -23,7 +25,6 @@ export function ProductView({ product }: { product: Product }) {
     const list = (variant?.images ?? []).filter(Boolean);
     return list.length > 0 ? list : productImages(product);
   }, [variant, product]);
-  const activeImage = images[Math.min(imageIndex, images.length - 1)];
   const chart = sizeChartFor(product.category, product.sizes);
   const related = getAllProducts()
     .filter((item) => item.gender === product.gender && item.slug !== product.slug)
@@ -47,54 +48,46 @@ export function ProductView({ product }: { product: Product }) {
       image: variant?.images[0] ?? product.representative.src,
     });
     setStatus("added");
+    openBagDrawer();
   }
+
+  const chosenPack = product.packEligible ? packSize : 1;
+  const rate = product.packEligible ? packRate(chosenPack) : 1;
+  const shelfCents = Math.round(product.price * 100) * chosenPack;
+  const payCents = Math.round(shelfCents * rate);
+  const chosenTier = PACK_TIERS.find((tier) => tier.size === chosenPack) ?? PACK_TIERS[0];
+  const unitCents = Math.round(product.price * 100);
+  const frontImage = variant?.images[0] || variant?.src || product.representative.src;
+  const addLabel =
+    status === "added"
+      ? "Added to bag"
+      : status === "adding"
+        ? "Adding…"
+        : !size
+          ? product.packEligible && chosenPack > 1
+            ? `Add ${chosenTier.label} to bag`
+            : "Add to bag"
+          : product.packEligible && chosenPack > 1
+            ? `Add ${chosenTier.label} to bag · ${formatCents(payCents)}`
+            : `Add to bag · ${formatCents(payCents)}`;
 
   return (
     <main className="bg-white">
       <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-12">
-        <div>
-          <div className="relative bg-white">
-            <Image
-              src={activeImage}
-              alt={`${product.name} in ${color}`}
-              width={1400}
-              height={1750}
-              priority
-              className="aspect-[4/5] w-full object-contain"
-            />
-            {images.length > 1 ? (
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-1.5">
-                {images.map((src, index) => (
-                  <button
-                    key={src}
-                    type="button"
-                    aria-label={`Go to image ${index + 1}`}
-                    onClick={() => setImageIndex(index)}
-                    className={`h-1.5 rounded-full ${index === imageIndex ? "w-5 bg-ink" : "w-1.5 bg-ink/30"}`}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
-          {images.length > 1 ? (
-            <div className="mt-3 flex gap-2">
-              {images.map((src, index) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => setImageIndex(index)}
-                  className={`h-[72px] w-[72px] overflow-hidden bg-white ${index === imageIndex ? "outline outline-1 outline-ink" : ""}`}
-                >
-                  <Image src={src} alt="" width={96} height={120} className="h-full w-full object-contain" />
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <ProductGallery
+          key={color}
+          images={images}
+          alt={`${product.name} in ${color}`}
+          index={imageIndex}
+          onIndex={setImageIndex}
+        />
 
         <div className="lg:pt-2">
           <h1 className="text-[32px] font-medium leading-tight tracking-tight text-ink">{product.name}</h1>
-          <p className="mt-2 text-sm tabular-nums">{formatMajor(product.price)}</p>
+          <p className="mt-2 text-sm tabular-nums">
+            {formatCents(payCents)}
+            {rate < 1 ? <span className="ml-2 text-ink/40 line-through">{formatCents(shelfCents)}</span> : null}
+          </p>
           <p className="mt-3 max-w-md text-[15px] leading-6 text-ink/80">
             {product.name} is cut to move with the body, not against it. Made for people who train with intention.
           </p>
@@ -137,21 +130,58 @@ export function ProductView({ product }: { product: Product }) {
           </div>
 
           {product.packEligible ? (
-            <div className="mt-6 flex gap-2">
-              {([
-                [1, "One"],
-                [3, "Three"],
-                [5, "A week"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setPackSize(value)}
-                  className={`rounded-lg border px-3 py-2 text-sm ${packSize === value ? "border-ink" : "border-black/15"}`}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="mt-6">
+              <p className="text-sm font-medium">Choose your bundle</p>
+              <div className="mt-3 grid gap-2">
+                {PACK_TIERS.map((tier) => {
+                  const selected = packSize === tier.size;
+                  const shelf = unitCents * tier.size;
+                  const pay = Math.round(shelf * tier.rate);
+                  const each = Math.round(pay / tier.size);
+                  const save = shelf - pay;
+                  return (
+                    <button
+                      key={tier.size}
+                      type="button"
+                      onClick={() => setPackSize(tier.size)}
+                      aria-pressed={selected}
+                      className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                        selected ? "border-ink bg-bone" : "border-black/10 bg-white hover:border-ink/30"
+                      }`}
+                    >
+                      <TeeStack src={frontImage} count={tier.size} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="text-sm font-medium">{tier.label}</span>
+                          {tier.badge ? (
+                            <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white">
+                              {tier.badge}
+                            </span>
+                          ) : null}
+                        </span>
+                        {tier.discountPercent > 0 ? (
+                          <span className="mt-1 block text-[11px] font-medium leading-4 text-ember">
+                            {tier.size === 5 ? "Save 20% · 1 tee free" : `Save ${tier.discountPercent}%`}
+                          </span>
+                        ) : null}
+                        <span className="mt-1 block text-xs leading-5 text-ink/60">
+                          {tier.size === 5 ? "5 tees · R150 credit" : tier.size === 3 ? "3 tees · free delivery" : "1 tee"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-sm font-medium tabular-nums">{formatCents(each)} / tee</span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-ink/60">{formatCents(pay)}</span>
+                        {save > 0 ? (
+                          <>
+                            <span className="block text-xs tabular-nums text-ink/40 line-through">{formatCents(shelf)}</span>
+                            <span className="block text-[11px] font-medium tabular-nums text-ember">Save {formatCents(save)}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
           <p className="mt-6 text-sm font-medium">Size: {size ?? "Select"}</p>
@@ -164,8 +194,8 @@ export function ProductView({ product }: { product: Product }) {
                   setSize(item);
                   setStatus("idle");
                 }}
-                className={`min-w-14 rounded-lg border px-3 py-2 text-sm ${
-                  size === item ? "border-ink bg-white" : "border-black/15 bg-white hover:border-ink/40"
+                className={`min-w-14 rounded-full border px-3 py-2 text-sm ${
+                  size === item ? "border-ink bg-ink text-white" : "border-black/15 bg-white hover:border-ink/40"
                 }`}
               >
                 {item}
@@ -177,9 +207,9 @@ export function ProductView({ product }: { product: Product }) {
             type="button"
             onClick={onAdd}
             disabled={!size}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-ink py-3.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-ink/25"
+            className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-ink/25"
           >
-            {status === "added" ? "Added to cart" : status === "adding" ? "Adding…" : "Add to cart"}
+            {addLabel}
           </button>
           {!size ? <p className="mt-2 text-sm text-ink/50">Choose a size to add this piece.</p> : null}
           {status === "error" ? <p className="mt-2 text-sm text-ember">Could not add that. Try again.</p> : null}
@@ -319,6 +349,17 @@ export function ProductView({ product }: { product: Product }) {
         </section>
       ) : null}
     </main>
+  );
+}
+
+function TeeStack({ src, count }: { src: string; count: number }) {
+  const size = count === 5 ? "h-12 w-6" : count === 3 ? "h-14 w-8" : "h-14 w-11";
+  return (
+    <span className="flex shrink-0 items-end" aria-hidden>
+      {Array.from({ length: count }, (_, stackIndex) => (
+        <img key={stackIndex} src={src} alt="" className={`${size} object-contain`} />
+      ))}
+    </span>
   );
 }
 

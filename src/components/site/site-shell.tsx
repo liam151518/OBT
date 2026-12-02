@@ -4,12 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
+import { BagDrawer } from "@/components/buying/bag-drawer";
 import { getAllProducts } from "@/data/products";
-import { useCartLines } from "@/lib/cart-store";
-import { useCartSessionId } from "@/lib/cart-session";
+import { openBagDrawer, useBagDrawer, useCartLines } from "@/lib/cart-store";
 
 const LINES = [
   "Your body is a temple. Honor it through how you live.",
@@ -46,7 +45,7 @@ export function SiteShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
+  const bagOpen = useBagDrawer();
   const [query, setQuery] = useState("");
   const isChromium = useIsChromium();
 
@@ -190,13 +189,14 @@ export function SiteShell({
                 </span>
               </Link>
               {shopOpen ? (
-                <div className="absolute left-0 top-full z-10 w-44 pt-3">
+                  <div className="absolute left-0 top-full z-10 w-52 pt-3">
                   <div className="rounded-xl border border-black/5 bg-white p-2 text-ink shadow-lg">
                     <Link href="/shop" className="block rounded-lg px-3 py-2 hover:bg-bone">
                       All products
                     </Link>
-                    <Link href="/shop/female" className="block rounded-lg px-3 py-2 hover:bg-bone">
+                    <Link href="/shop/female" className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-bone">
                       Women
+                      <span className="text-[10px] uppercase tracking-[0.14em] text-ember">Soon</span>
                     </Link>
                     <Link href="/shop/male" className="block rounded-lg px-3 py-2 hover:bg-bone">
                       Men
@@ -206,8 +206,11 @@ export function SiteShell({
               ) : null}
             </div>
             {NAV.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:opacity-60">
+              <Link key={item.href} href={item.href} className="inline-flex items-center gap-1.5 hover:opacity-60">
                 {item.label}
+                {item.href === "/shop/female" ? (
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-ember">Soon</span>
+                ) : null}
               </Link>
             ))}
           </nav>
@@ -222,14 +225,15 @@ export function SiteShell({
               <SearchIcon />
             </button>
             {account}
-            <Link
-              href="/cart"
-              aria-label="Cart"
+            <button
+              type="button"
+              onClick={openBagDrawer}
+              aria-label="Bag"
               className="relative grid h-10 w-10 place-items-center rounded-full hover:opacity-60"
             >
               <CartIcon />
               <BagCount />
-            </Link>
+            </button>
           </div>
           </div>
         </div>
@@ -241,15 +245,18 @@ export function SiteShell({
             All products
           </Link>
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="block py-2">
+            <Link key={item.href} href={item.href} className="flex items-center gap-2 py-2">
               {item.label}
+              {item.href === "/shop/female" ? (
+                <span className="text-[10px] uppercase tracking-[0.14em] text-ember">Soon</span>
+              ) : null}
             </Link>
           ))}
         </div>
       ) : null}
 
       {searchOpen ? <SearchPanel query={query} setQuery={setQuery} onClose={() => setSearchOpen(false)} /> : null}
-      {cartOpen ? <CartDrawer onClose={() => setCartOpen(false)} /> : null}
+      {bagOpen ? <BagDrawer /> : null}
 
       <div className={pathname === "/" ? "" : "pt-28"}>{children}</div>
       <SiteFooter />
@@ -278,18 +285,6 @@ function glassStyle(isChromium: boolean): CSSProperties {
 function BagCount() {
   const lines = useCartLines();
   const count = lines.reduce((sum, line) => sum + line.qty * line.packSize, 0);
-  if (!count) return null;
-  return (
-    <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] font-semibold leading-none text-white">
-      {count}
-    </span>
-  );
-}
-
-function CartCount() {
-  const sessionId = useCartSessionId();
-  const cart = useQuery(api.cart.current, sessionId ? { sessionId } : "skip");
-  const count = cart?.items.reduce((sum, item) => sum + item.line.quantity, 0) ?? 0;
   if (!count) return null;
   return (
     <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] font-semibold leading-none text-white">
@@ -366,108 +361,6 @@ function SearchPanel({
           {results.length === 0 ? <li className="py-6 text-sm text-ink/60">Nothing matches that.</li> : null}
         </ul>
       </div>
-    </div>
-  );
-}
-
-function CartDrawer({ onClose }: { onClose: () => void }) {
-  const sessionId = useCartSessionId();
-  const cart = useQuery(api.cart.current, sessionId ? { sessionId } : "skip");
-  const updateQuantity = useMutation(api.cart.updateQuantity);
-  const removeLine = useMutation(api.cart.removeLine);
-  const items = cart?.items ?? [];
-
-  return (
-    <div className="fixed inset-0 z-[70] bg-ink/40" onClick={onClose}>
-      <aside
-        className="ml-auto flex h-full w-[min(26rem,100%)] flex-col bg-white text-ink shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-black/10 px-5 py-4">
-          <h2 className="font-serif text-2xl">Cart</h2>
-          <button type="button" onClick={onClose} aria-label="Close cart">
-            Close
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-5">
-          {items.length === 0 ? (
-            <p className="py-10 text-sm text-ink/60">Your cart is empty.</p>
-          ) : (
-            <ul className="divide-y divide-black/5">
-              {items.map(({ line, product }) => (
-                <li key={line._id} className="flex gap-3 py-4">
-                  {product?.representative.src ? (
-                    <Image
-                      src={product.representative.src}
-                      alt=""
-                      width={72}
-                      height={90}
-                      className="h-24 w-16 rounded-lg bg-studio object-contain"
-                    />
-                  ) : null}
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{product?.name ?? "Product"}</p>
-                    <p className="text-xs text-ink/55">
-                      {line.colorName} · {line.size}
-                    </p>
-                    <div className="mt-2 flex items-center gap-2 text-sm">
-                      <button
-                        type="button"
-                        className="h-7 w-7 rounded-full border border-black/10"
-                        onClick={() =>
-                          sessionId &&
-                          updateQuantity({
-                            sessionId,
-                            cartItemId: line._id as Id<"cartItems">,
-                            quantity: line.quantity - 1,
-                          })
-                        }
-                      >
-                        −
-                      </button>
-                      <span>{line.quantity}</span>
-                      <button
-                        type="button"
-                        className="h-7 w-7 rounded-full border border-black/10"
-                        onClick={() =>
-                          sessionId &&
-                          updateQuantity({
-                            sessionId,
-                            cartItemId: line._id as Id<"cartItems">,
-                            quantity: line.quantity + 1,
-                          })
-                        }
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        className="ml-auto text-xs uppercase tracking-[0.14em] text-ink/50"
-                        onClick={() =>
-                          sessionId &&
-                          removeLine({ sessionId, cartItemId: line._id as Id<"cartItems"> })
-                        }
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="border-t border-black/10 p-5">
-          <p className="text-sm text-ink/60">Checkout is next. Your pieces stay in this cart.</p>
-          <Link
-            href="/contact"
-            onClick={onClose}
-            className="mt-4 block rounded-full bg-ink py-3 text-center text-sm font-medium text-white"
-          >
-            Ask about an order
-          </Link>
-        </div>
-      </aside>
     </div>
   );
 }

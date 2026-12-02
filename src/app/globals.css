@@ -43,6 +43,15 @@ body {
   font-feature-settings: "tnum";
 }
 
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 .desk,
 .portal {
   --background: #ffffff;
