@@ -28,7 +28,9 @@ export const place = mutation({
     deliveryMethod: v.union(v.literal("standard"), v.literal("insured"), v.literal("founder")),
     shippingCents: v.number(),
     totalCents: v.number(),
+    affiliateId: v.optional(v.id("affiliates")),
     affiliateCode: v.optional(v.string()),
+    campaign: v.optional(v.any()),
     lines: v.array(
       v.object({
         slug: v.string(),
@@ -60,6 +62,7 @@ export const place = mutation({
           name: args.name,
           phone: args.phone,
           address: args.address,
+          ...(args.campaign && !existing.campaign ? { campaign: args.campaign } : {}),
           updatedAt: now,
         });
       } else {
@@ -70,15 +73,13 @@ export const place = mutation({
           phone: args.phone,
           address: args.address,
           newsletterOptIn: false,
+          campaign: args.campaign,
           createdAt: now,
           updatedAt: now,
         });
       }
     }
-    const product = await ctx.db
-      .query("products")
-      .withIndex("by_slug", (q) => q.eq("slug", args.lines[0]?.slug ?? ""))
-      .unique();
+
     const orderId = await ctx.db.insert("orders", {
       userId: undefined,
       sessionId: args.userId,
@@ -96,7 +97,9 @@ export const place = mutation({
       deliveryMethod: args.deliveryMethod,
       shippingCents: args.shippingCents,
       totalCents: args.totalCents,
+      affiliateId: args.affiliateId,
       affiliateCode: args.affiliateCode,
+      campaign: args.campaign,
       payerName: args.name,
       email: args.email,
       phone: args.phone,
@@ -105,6 +108,7 @@ export const place = mutation({
       createdAt: now,
       updatedAt: now,
     });
+
     for (const line of args.lines) {
       const matched = await ctx.db
         .query("products")
@@ -127,6 +131,22 @@ export const place = mutation({
         image: line.image,
       });
     }
+
+    if (args.affiliateId && args.affiliateCode) {
+      const affiliate = await ctx.db.get(args.affiliateId);
+      if (affiliate && affiliate.status === "active") {
+        const commissionCents = Math.floor((args.goodsCents * affiliate.commissionPercent) / 100);
+        await ctx.db.insert("affiliateAttribution", {
+          orderId,
+          affiliateId: affiliate._id,
+          code: args.affiliateCode,
+          discountCents: args.discountCents,
+          commissionCents,
+          createdAt: now,
+        });
+      }
+    }
+
     if (customerId && args.creditSpentCents > 0) {
       let remaining = args.creditSpentCents;
       const credits = await ctx.db
@@ -137,11 +157,14 @@ export const place = mutation({
       for (const credit of credits) {
         if (remaining <= 0 || credit.remainingCents <= 0 || credit.expiresAt < now) continue;
         const take = Math.min(credit.remainingCents, remaining);
-        await ctx.db.patch(credit._id, { remainingCents: credit.remainingCents - take, spentOnOrderId: orderId });
+        await ctx.db.patch(credit._id, {
+          remainingCents: credit.remainingCents - take,
+          spentOnOrderId: orderId,
+        });
         remaining -= take;
       }
     }
-    void product;
+
     return orderId;
   },
 });
@@ -155,11 +178,18 @@ export const markPaid = mutation({
       .unique();
     if (!order) throw new Error("Order not found");
     if (order.totalCents !== args.totalCents) throw new Error("Amount mismatch");
-    if (order.status === "paid" || order.status === "packing" || order.status === "shipped" || order.status === "delivered") {
+    if (isRecognised(order.status)) {
       return order._id;
     }
     const now = Date.now();
-    await ctx.db.patch(order._id, { status: "paid", paymentId: args.paymentId, paidAt: now, updatedAt: now });
+    await ctx.db.patch(order._id, {
+      status: "paid",
+      paymentId: args.paymentId,
+      paidAt: now,
+      updatedAt: now,
+    });
+
+    // Grant next-order customer store credit once on unpaid -> paid flip
     if (order.customerId && (order.earnedCreditCents ?? 0) > 0) {
       const existing = await ctx.db
         .query("customerCredits")
@@ -176,17 +206,46 @@ export const markPaid = mutation({
         });
       }
     }
+
+    // Credit affiliate commission ledger once on unpaid -> paid flip
+    const attribution = await ctx.db
+      .query("affiliateAttribution")
+      .withIndex("by_order", (q) => q.eq("orderId", order._id))
+      .unique();
+    if (attribution && attribution.commissionCents > 0) {
+      const ledger = await ctx.db
+        .query("affiliateCredit")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", attribution.affiliateId))
+        .collect();
+      const alreadyCredited = ledger.some((entry) => entry.orderId === order._id && entry.type === "earned");
+      if (!alreadyCredited) {
+        ledger.sort((a, b) => b.createdAt - a.createdAt);
+        const prevBalance = ledger[0]?.balanceCents ?? 0;
+        await ctx.db.insert("affiliateCredit", {
+          affiliateId: attribution.affiliateId,
+          orderId: order._id,
+          amountCents: attribution.commissionCents,
+          balanceCents: prevBalance + attribution.commissionCents,
+          type: "earned",
+          note: `Commission on ${order.reference ?? "order"}`,
+          createdAt: now,
+        });
+      }
+    }
+
     return order._id;
   },
 });
 
-const NEXT: Record<string, string[]> = {
+export const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  pending: ["paid", "cancelled"],
   pending_payment: ["paid", "cancelled"],
   paid: ["packing", "cancelled", "refund_needed"],
   packing: ["shipped", "refund_needed"],
   shipped: ["delivered", "refund_needed"],
   delivered: ["refund_needed"],
   refund_needed: ["cancelled"],
+  refunded: [],
   cancelled: [],
 };
 
@@ -196,9 +255,14 @@ export const setStatus = mutation({
     await assertStaffOrMachine(ctx, args.secret);
     const order = await ctx.db.get(args.orderId);
     if (!order) throw new Error("Order not found");
-    const allowed = NEXT[order.status] ?? [];
+    const allowed = ALLOWED_TRANSITIONS[order.status] ?? [];
     if (!allowed.includes(args.status)) throw new Error("That status change is not allowed");
-    await ctx.db.patch(order._id, { status: args.status as typeof order.status, updatedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(order._id, {
+      status: args.status as typeof order.status,
+      ...(args.status === "paid" && !order.paidAt ? { paidAt: now } : {}),
+      updatedAt: now,
+    });
   },
 });
 
@@ -226,11 +290,18 @@ export const getForDesk = query({
     await assertStaffOrMachine(ctx, args.secret);
     const order = await ctx.db.get(args.orderId);
     if (!order) return null;
-    const lines = await ctx.db
-      .query("orderItems")
-      .withIndex("by_order", (q) => q.eq("orderId", order._id))
-      .collect();
-    return { order, lines };
+    const [lines, customer, attribution] = await Promise.all([
+      ctx.db
+        .query("orderItems")
+        .withIndex("by_order", (q) => q.eq("orderId", order._id))
+        .collect(),
+      order.customerId ? ctx.db.get(order.customerId) : Promise.resolve(null),
+      ctx.db
+        .query("affiliateAttribution")
+        .withIndex("by_order", (q) => q.eq("orderId", order._id))
+        .unique(),
+    ]);
+    return { order, lines, customer, attribution };
   },
 });
 
@@ -247,7 +318,32 @@ export const creditForUser = query({
       .query("customerCredits")
       .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
       .collect();
-    return credits.filter((credit) => credit.expiresAt >= now && credit.remainingCents > 0).reduce((sum, credit) => sum + credit.remainingCents, 0);
+    return credits
+      .filter((credit) => credit.expiresAt >= now && credit.remainingCents > 0)
+      .reduce((sum, credit) => sum + credit.remainingCents, 0);
+  },
+});
+
+export const lastOrderForUser = query({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!customer) return null;
+    const orders = await ctx.db
+      .query("orders")
+      .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+      .collect();
+    orders.sort((a, b) => b.createdAt - a.createdAt);
+    const latest = orders[0];
+    if (!latest) return null;
+    return {
+      name: latest.payerName ?? customer.name,
+      phone: latest.phone ?? customer.phone ?? "",
+      address: latest.address ?? customer.address ?? null,
+    };
   },
 });
 
@@ -268,6 +364,31 @@ export const getMine = query({
   },
 });
 
+export const getByReferenceForUser = query({
+  args: { userId: v.optional(v.string()), reference: v.string() },
+  handler: async (ctx, args) => {
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_reference", (q) => q.eq("reference", args.reference))
+      .unique();
+    if (!order) return null;
+    if (args.userId && order.sessionId && order.sessionId !== args.userId) return null;
+    const lines = await ctx.db
+      .query("orderItems")
+      .withIndex("by_order", (q) => q.eq("orderId", order._id))
+      .collect();
+    return {
+      reference: order.reference ?? args.reference,
+      status: order.status,
+      totalCents: order.totalCents,
+      deliveryMethod: order.deliveryMethod ?? null,
+      shippingCents: order.shippingCents ?? 0,
+      earnedCreditCents: order.earnedCreditCents ?? 0,
+      itemCount: lines.reduce((s, l) => s + l.quantity, 0),
+    };
+  },
+});
+
 export const listForUser = query({
   args: { userId: v.string() },
   handler: async (ctx, args) => {
@@ -276,27 +397,67 @@ export const listForUser = query({
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .unique();
     if (!customer) return [];
-    const orders = await ctx.db.query("orders").collect();
-    return orders.filter((order) => order.customerId === customer._id).sort((a, b) => b.createdAt - a.createdAt);
+    const orders = await ctx.db
+      .query("orders")
+      .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+      .collect();
+    orders.sort((a, b) => b.createdAt - a.createdAt);
+    return Promise.all(
+      orders.map(async (order) => {
+        const lines = await ctx.db
+          .query("orderItems")
+          .withIndex("by_order", (q) => q.eq("orderId", order._id))
+          .collect();
+        return { ...order, lines };
+      }),
+    );
   },
 });
 
 export const removeSimulatedOrders = internalMutation({
   args: { createdBefore: v.number() },
   handler: async (ctx, args) => {
-    const orders = await ctx.db.query("orders").collect();
+    const [orders, tickets, reviews, credits, reviewReqs] = await Promise.all([
+      ctx.db.query("orders").collect(),
+      ctx.db.query("tickets").collect(),
+      ctx.db.query("reviews").collect(),
+      ctx.db.query("affiliateCredit").collect(),
+      ctx.db.query("reviewRequests").collect(),
+    ]);
     let removed = 0;
     for (const order of orders) {
-      if (!order.reference?.startsWith("SIM-") || order.createdAt >= args.createdBefore) continue;
+      const isSimulated =
+        order.reference?.startsWith("SIM-") ||
+        order.paymentId === "test" ||
+        order.email === "guest@onebodytemple.co.za";
+      if (!isSimulated || order.createdAt >= args.createdBefore) continue;
+
       const lines = await ctx.db
         .query("orderItems")
         .withIndex("by_order", (q) => q.eq("orderId", order._id))
         .collect();
       for (const line of lines) await ctx.db.delete(line._id);
-      const tickets = await ctx.db.query("tickets").collect();
+
+      const attrs = await ctx.db
+        .query("affiliateAttribution")
+        .withIndex("by_order", (q) => q.eq("orderId", order._id))
+        .collect();
+      for (const attr of attrs) await ctx.db.delete(attr._id);
+
+      for (const req of reviewReqs) {
+        if (req.orderId === order._id) await ctx.db.delete(req._id);
+      }
+
       for (const ticket of tickets) {
         if (ticket.orderId === order._id) await ctx.db.patch(ticket._id, { orderId: undefined });
       }
+      for (const review of reviews) {
+        if (review.orderId === order._id) await ctx.db.patch(review._id, { orderId: undefined });
+      }
+      for (const entry of credits) {
+        if (entry.orderId === order._id) await ctx.db.patch(entry._id, { orderId: undefined });
+      }
+
       await ctx.db.delete(order._id);
       removed += 1;
     }

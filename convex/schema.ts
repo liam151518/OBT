@@ -408,6 +408,7 @@ export default defineSchema({
     linkText: v.string(),
     href: v.string(),
     image: v.optional(v.string()),
+    imageStorageId: v.optional(v.id("_storage")),
     theme: v.union(v.literal("dark"), v.literal("light"), v.literal("accent")),
     startsAt: v.number(),
     endsAt: v.number(),
@@ -466,10 +467,12 @@ export default defineSchema({
   payouts: defineTable({
     affiliateId: v.id("affiliates"),
     amountCents: v.number(),
+    bonusCents: v.optional(v.number()),
     method: v.union(v.literal("store_credit"), v.literal("bank")),
     status: v.union(v.literal("requested"), v.literal("paid"), v.literal("rejected")),
     reason: v.optional(v.string()),
     proofPath: v.optional(v.string()),
+    proofStorageId: v.optional(v.id("_storage")),
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_status", ["status"]),
@@ -482,6 +485,10 @@ export default defineSchema({
     referrer: v.optional(v.string()),
     host: v.optional(v.string()),
     slug: v.optional(v.string()),
+    affiliateCode: v.optional(v.string()),
+    color: v.optional(v.string()),
+    photoIndex: v.optional(v.number()),
+    dwellSeconds: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_created", ["createdAt"])

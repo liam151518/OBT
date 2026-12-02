@@ -55,20 +55,35 @@ body {
 .desk,
 .portal {
   --background: #ffffff;
-  --foreground: #0e0e0e;
+  --canvas: #fafaf8;
+  --foreground: #161616;
+  --secondary-ink: #5c5c5c;
   --card: #ffffff;
-  --muted: #f3efe7;
-  --muted-foreground: #5c564e;
-  --border: #e7e1d8;
-  --primary: #0e0e0e;
-  --chart-1: #0e0e0e;
-  --chart-2: #0e0e0e;
+  --card-foreground: #161616;
+  --muted: #f4f4f1;
+  --muted-foreground: #6e6e6e;
+  --border: #e4e4e0;
+  --primary: #c2410c;
+  --chart-1: #c2410c;
+  --chart-2: #161616;
   --chart-3: #0f766e;
   --chart-4: #1d4ed8;
   --chart-5: #b45309;
-  --bkm-scale-top: #c2410c;
   --bkm-background: #ffffff;
-  --bkm-foreground: #0e0e0e;
+  --bkm-foreground: #161616;
+  --bkm-muted: #f4f4f1;
+  --bkm-muted-foreground: #6e6e6e;
+  --bkm-border: #e4e4e0;
+  --bkm-grid: #ecece8;
+  --bkm-scale-empty: #edede9;
+  --bkm-scale-low: #fed7aa;
+  --bkm-scale-mid: #fb923c;
+  --bkm-scale-high: #ea580c;
+  --bkm-scale-top: #c2410c;
+  --bkm-zone-ok: #15803d;
+  --bkm-zone-warn: #b45309;
+  --bkm-zone-crit: #b91c1c;
+  color: #161616;
 }
 
 .dark-room {
@@ -87,7 +102,14 @@ body {
 }
 
 @media print {
+  body {
+    background: #fff !important;
+  }
   .desk-print-hide {
     display: none !important;
+  }
+  .desk-print-sheet {
+    padding: 0 !important;
+    box-shadow: none !important;
   }
 }

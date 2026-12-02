@@ -8,14 +8,37 @@ import { orderSummary, type DeliveryMethod, type SummaryLine } from "@/lib/order
 
 function settlePacks(
   lines: SummaryLine[],
-  live: Array<{ slug: string; packEligible: boolean; variants: Array<{ name: string }> }> | null,
+  live: Array<{
+    slug: string;
+    name: string;
+    price: number;
+    salePrice?: number;
+    onSale: boolean;
+    packEligible: boolean;
+    variants: Array<{ name: string }>;
+  }> | null,
 ) {
   const local = getAllProducts();
   return lines.map((line) => {
     const product = local.find((item) => item.slug === line.slug);
     const row = live?.find((item) => item.slug === line.slug);
     const packEligible = row ? row.packEligible : Boolean(product?.packEligible);
-    const names = (row?.variants.map((item) => item.name) ?? product?.variants.map((item) => item.colorName) ?? []).filter(Boolean);
+
+    // Enforce live server shelf price & unit cost so browser cannot invent prices
+    const liveMajorPrice =
+      row && row.price > 0
+        ? row.onSale && row.salePrice && row.salePrice > 0
+          ? row.salePrice
+          : row.price
+        : (product?.price ?? line.unitShelfCents / 100);
+    const unitShelfCents = Math.round(liveMajorPrice * 100);
+    const unitCostCents = product ? Math.round(product.cost * 100) : line.unitCostCents;
+
+    const names = (
+      row?.variants.map((item) => item.name) ??
+      product?.variants.map((item) => item.colorName) ??
+      []
+    ).filter(Boolean);
     const sent = line.founderColors ?? [];
     const founder =
       Boolean(line.founderPack) &&
@@ -23,11 +46,34 @@ function settlePacks(
       names.length > 1 &&
       sent.length === names.length &&
       names.every((name) => sent.includes(name));
+
     if (!founder) {
-      const packSize = packEligible && (line.packSize === 1 || line.packSize === 3 || line.packSize === 5) ? line.packSize : 1;
-      return { ...line, packEligible, founderPack: false, founderColors: undefined, packSize };
+      const packSize =
+        packEligible && (line.packSize === 1 || line.packSize === 3 || line.packSize === 5)
+          ? line.packSize
+          : 1;
+      return {
+        ...line,
+        name: row?.name || product?.name || line.name,
+        unitShelfCents,
+        unitCostCents,
+        packEligible,
+        founderPack: false,
+        founderColors: undefined,
+        packSize,
+      };
     }
-    return { ...line, packEligible: true, founderPack: true, founderColors: names, packSize: names.length };
+
+    return {
+      ...line,
+      name: row?.name || product?.name || line.name,
+      unitShelfCents,
+      unitCostCents,
+      packEligible: true,
+      founderPack: true,
+      founderColors: names,
+      packSize: names.length,
+    };
   });
 }
 
@@ -39,12 +85,21 @@ export async function POST(request: Request) {
     email?: string;
     userId?: string;
     code?: string;
+    campaign?: Record<string, string>;
   };
+
+  if (!body.lines || body.lines.length === 0) {
+    return NextResponse.json({ error: "Your bag is empty." }, { status: 400 });
+  }
+
   const jar = await cookies();
   const keepOfferActive = readKeepOffer(jar.get("obt_keep_offer")?.value) === "active";
   const code = body.code ? await fetchQuery(api.desk.codePercent, { code: body.code }).catch(() => null) : null;
-  const creditCents = body.userId ? await fetchQuery(api.checkout.creditForUser, { userId: body.userId }).catch(() => 0) : 0;
+  const creditCents = body.userId
+    ? await fetchQuery(api.checkout.creditForUser, { userId: body.userId }).catch(() => 0)
+    : 0;
   const live = await fetchQuery(api.catalog.listRange, {}).catch(() => null);
+
   const summary = orderSummary({
     lines: settlePacks(body.lines, live),
     deliveryMethod: body.method,
@@ -53,7 +108,9 @@ export async function POST(request: Request) {
     keepOfferActive,
     creditCents,
   });
+
   const reference = `OBT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
   await fetchMutation(api.checkout.place, {
     userId: body.userId,
     email: body.email || "guest@onebodytemple.co.za",
@@ -76,7 +133,12 @@ export async function POST(request: Request) {
     deliveryMethod: body.method,
     shippingCents: summary.shippingCents,
     totalCents: summary.totalCents,
-    affiliateCode: code?.kind === "affiliate" ? body.code?.toUpperCase() : undefined,
+    affiliateId: code?.kind === "affiliate" ? code.affiliateId : undefined,
+    affiliateCode:
+      code?.kind === "affiliate" || code?.kind === "broadcast"
+        ? body.code?.trim().toUpperCase()
+        : undefined,
+    campaign: body.campaign,
     lines: summary.lines.map((line) => ({
       slug: line.slug,
       name: line.name,
@@ -98,6 +160,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       url: `/checkout/return?status=complete&externalReference=${reference}&id=test`,
       test: true,
+      reference,
     });
     if (summary.discountKind === "keep_offer") {
       response.cookies.set("obt_keep_offer", "", { httpOnly: true, path: "/", maxAge: 0 });
@@ -135,7 +198,12 @@ export async function POST(request: Request) {
       },
     }),
   });
-  const created = (await graphql.json()) as { data?: { clientPaymentInitiationRequestCreate?: { paymentInitiationRequest?: { url?: string } } } };
+  const created = (await graphql.json()) as {
+    data?: { clientPaymentInitiationRequestCreate?: { paymentInitiationRequest?: { url?: string } } };
+  };
   const url = created.data?.clientPaymentInitiationRequestCreate?.paymentInitiationRequest?.url;
-  return NextResponse.json({ url: url ?? `/checkout/return?status=failed&externalReference=${reference}` });
+  return NextResponse.json({
+    url: url ?? `/checkout/return?status=failed&externalReference=${reference}`,
+    reference,
+  });
 }

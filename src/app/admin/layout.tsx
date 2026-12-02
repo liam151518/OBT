@@ -11,7 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!session.userId) redirect("/sign-in?redirect_url=/admin");
   if (!(await isAdmin())) redirect("/account");
   if (!(await isDeskSessionVerified(session.userId, session.sessionId))) {
-    return <div className="desk min-h-screen bg-white">{children}</div>;
+    // Zero database reads before TOTP verification
+    return <div className="desk min-h-screen bg-[#FAFAF8] text-[#161616]">{children}</div>;
   }
   return <DeskShell>{children}</DeskShell>;
 }

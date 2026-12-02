@@ -1,66 +1,76 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { fetchQuery } from "convex/nextjs";
-import Link from "next/link";
 import { api } from "../../../convex/_generated/api";
-import { DeskRail } from "./desk-rail";
+import { DeskChromeClient, type RailGroup } from "./desk-rail";
 
-const groups = [
+const GROUPS: RailGroup[] = [
   {
     label: "Sell",
     items: [
-      { href: "/admin", label: "Overview" },
-      { href: "/admin/orders", label: "Orders", badge: "pack" },
-      { href: "/admin/customers", label: "Customers" },
+      { href: "/admin", label: "Overview", icon: "overview" },
+      { href: "/admin/orders", label: "Orders", icon: "orders", badgeKey: "pack" },
+      { href: "/admin/customers", label: "Customers", icon: "customers" },
     ],
   },
   {
     label: "Serve",
     items: [
-      { href: "/admin/support", label: "Support", badge: "tickets" },
-      { href: "/admin/reviews", label: "Reviews", badge: "reviews" },
+      { href: "/admin/support", label: "Support", icon: "support", badgeKey: "tickets" },
+      { href: "/admin/reviews", label: "Reviews", icon: "reviews", badgeKey: "reviews" },
     ],
   },
   {
     label: "Grow",
     items: [
-      { href: "/admin/products", label: "Pricing" },
-      { href: "/admin/affiliates", label: "Affiliates" },
-      { href: "/admin/payouts", label: "Payouts" },
-      { href: "/admin/banners", label: "Banners" },
+      { href: "/admin/products", label: "Pricing", icon: "pricing" },
+      { href: "/admin/affiliates", label: "Affiliates", icon: "affiliates" },
+      { href: "/admin/payouts", label: "Payouts", icon: "payouts", badgeKey: "payouts" },
+      { href: "/admin/banners", label: "Banners", icon: "banners" },
     ],
   },
 ];
 
-export async function DeskShell({ children }: { children: React.ReactNode }) {
+export async function DeskShell({
+  children,
+  preview,
+  previewBadges,
+}: {
+  children: React.ReactNode;
+  preview?: boolean;
+  previewBadges?: Record<string, number>;
+}) {
+  if (preview) {
+    return (
+      <DeskChromeClient
+        groups={GROUPS}
+        badges={previewBadges ?? { pack: 4, tickets: 2, reviews: 1, payouts: 0 }}
+        email="qa@onebodytemple.co.za"
+      >
+        {children}
+      </DeskChromeClient>
+    );
+  }
+
   const user = await currentUser();
-  let counts = { toPack: 0, toShip: 0, openTickets: 0, pendingReviews: 0 };
+  let counts = { toPack: 0, toShip: 0, openTickets: 0, pendingReviews: 0, requestedPayouts: 0 };
   try {
     counts = await fetchQuery(api.desk.counts, { secret: process.env.CONVEX_SERVER_SECRET ?? "" });
   } catch {
-    counts = counts;
+    // Keep zero fallbacks if Convex is momentarily unreachable
   }
+
   return (
-    <div className="desk min-h-screen bg-white text-ink">
-      <header className="desk-print-hide sticky top-0 z-30 flex h-16 items-center justify-between border-b border-black/10 bg-white px-4 sm:px-6">
-        <Link href="/admin" aria-label="One Body Temple">
-          <img src="/obt-wordmark-black.svg" alt="" className="h-7 w-auto" />
-        </Link>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="hidden text-ink/60 sm:inline">{user?.primaryEmailAddress?.emailAddress}</span>
-          <Link href="/" className="rounded-full bg-ink px-4 py-2 text-white">Shop</Link>
-        </div>
-      </header>
-      <div className="grid lg:grid-cols-[236px_1fr]">
-        <DeskRail
-          groups={groups}
-          badges={{
-            pack: counts.toPack + counts.toShip,
-            tickets: counts.openTickets,
-            reviews: counts.pendingReviews,
-          }}
-        />
-        <div className="min-w-0 p-4 sm:p-6">{children}</div>
-      </div>
-    </div>
+    <DeskChromeClient
+      groups={GROUPS}
+      badges={{
+        pack: counts.toPack + counts.toShip,
+        tickets: counts.openTickets,
+        reviews: counts.pendingReviews,
+        payouts: counts.requestedPayouts,
+      }}
+      email={user?.primaryEmailAddress?.emailAddress ?? ""}
+    >
+      {children}
+    </DeskChromeClient>
   );
 }

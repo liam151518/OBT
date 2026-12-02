@@ -16,32 +16,45 @@ export function BuyingHeader({
   const back =
     step === "checkout"
       ? { href: "/cart", label: "Back to bag" }
-      : { href: "/shop", label: step === "bag" ? "Continue shopping" : "Shop" };
+      : { href: "/shop", label: step === "bag" ? "Shop" : "Back to shop" };
   const active = STEPS.findIndex((item) => item.key === step);
 
   return (
-    <header className="border-b border-black/10 bg-white">
-      <div className="mx-auto grid h-[4.5rem] max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-8">
-        <Link href={back.href} className="text-sm underline decoration-black/30 underline-offset-4 hover:decoration-ink">
-          {back.label}
+    <header className="sticky top-0 z-30 border-b border-black/10 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-8">
+        <Link
+          href={back.href}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-ink/75 transition hover:text-ink"
+        >
+          <span aria-hidden>←</span>
+          <span>{back.label}</span>
         </Link>
+
         <Link href="/" aria-label="One Body Temple" className="justify-self-center">
-          <img src="/obt-wordmark-black.svg" alt="" className="h-7 w-auto sm:h-8" />
+          <img src="/obt-wordmark-black.svg" alt="" className="h-6 w-auto sm:h-7" />
         </Link>
-        <p className="justify-self-end text-right text-[11px] uppercase tracking-[0.16em] text-ink/55">
-          <span className="hidden sm:inline">
+
+        <div className="flex items-center justify-end gap-3 text-[11px] uppercase tracking-[0.15em] text-ink/55">
+          <span className="hidden md:inline">
             {STEPS.map((item, index) => (
-              <span key={item.key} className={index === active ? "text-ink" : ""}>
+              <span key={item.key} className={index === active ? "font-semibold text-ink" : ""}>
                 {index > 0 ? " · " : ""}
                 {String(index + 1).padStart(2, "0")} {item.label}
               </span>
             ))}
           </span>
-          <span className="sm:hidden">
+          <span className="md:hidden font-semibold text-ink">
             {String(active + 1).padStart(2, "0")} {STEPS[active]?.label}
           </span>
-          {typeof count === "number" ? <span className="tabular-nums"> · {count}</span> : null}
-        </p>
+          {typeof count === "number" ? (
+            <Link
+              href="/cart"
+              className="tabular inline-flex items-center rounded-full bg-bone px-2.5 py-1 text-[11px] font-semibold tracking-normal text-ink"
+            >
+              Bag {count}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </header>
   );

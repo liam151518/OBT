@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { trackShopEvent } from "@/lib/analytics-client";
 
 export type CartLine = {
   id: string;
@@ -68,6 +69,7 @@ function emitDrawer() {
 
 export function openBagDrawer() {
   drawerOpen = true;
+  trackShopEvent("cart_viewed", { surface: "drawer" });
   emitDrawer();
 }
 
@@ -99,6 +101,15 @@ export function useCartLines() {
 }
 
 export function addCartLine(line: Omit<CartLine, "id">) {
+  trackShopEvent("add_to_cart", {
+    slug: line.slug,
+    name: line.name,
+    color: line.color,
+    size: line.size,
+    qty: line.qty,
+    packSize: line.packSize,
+    founderPack: Boolean(line.founderPack),
+  });
   const current = snapshot();
   const existing = current.find(
     (item) =>

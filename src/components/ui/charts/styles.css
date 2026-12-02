@@ -1,7 +1,149 @@
+@property --bkm-gauge-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --bkm-ring-sweep {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 :where(:root, .desk, .portal) {
-  --chart-1: #0e0e0e;
-  --chart-2: #0e0e0e;
+  --chart-1: #c2410c;
+  --chart-2: #161616;
   --chart-3: #0f766e;
   --chart-4: #1d4ed8;
   --chart-5: #b45309;
+  --bkm-background: #ffffff;
+  --bkm-foreground: #161616;
+  --bkm-muted: #f4f4f1;
+  --bkm-muted-foreground: #6e6e6e;
+  --bkm-border: #e4e4e0;
+  --bkm-grid: #ecece8;
+  --bkm-scale-empty: #edede9;
+  --bkm-scale-low: #fed7aa;
+  --bkm-scale-mid: #fb923c;
+  --bkm-scale-high: #ea580c;
+  --bkm-scale-top: #c2410c;
+  --bkm-zone-ok: #15803d;
+  --bkm-zone-warn: #b45309;
+  --bkm-zone-crit: #b91c1c;
+}
+
+.bkm-chart-host {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  user-select: none;
+}
+
+.bkm-chart-host svg {
+  display: block;
+  overflow: visible;
+}
+
+.bkm-cartesian-grid line {
+  stroke: var(--bkm-grid);
+  stroke-width: 1;
+}
+
+.bkm-axis-label {
+  fill: var(--bkm-muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.bkm-sparkline-host {
+  position: relative;
+  height: 50px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.bkm-gauge-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 118px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.bkm-gauge-svg {
+  width: 136px;
+  height: 84px;
+  overflow: hidden;
+}
+
+.bkm-pie-host {
+  position: relative;
+  width: 172px;
+  height: 172px;
+  flex-shrink: 0;
+}
+
+.bkm-ring-host {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  flex-shrink: 0;
+}
+
+.bkm-radar-host {
+  position: relative;
+  width: 100%;
+  max-width: 264px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+}
+
+.bkm-funnel-host {
+  position: relative;
+  width: 100%;
+  min-height: 196px;
+}
+
+.bkm-choropleth-host {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.bkm-heatmap-host {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.bkm-heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 12px;
+}
+
+.bkm-heatmap-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.bkm-tooltip {
+  pointer-events: none;
+  z-index: 30;
+  border-radius: 8px;
+  background: #161616;
+  color: #ffffff;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }

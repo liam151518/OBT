@@ -8,14 +8,18 @@ export const counts = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const orders = await ctx.db.query("orders").collect();
-    const tickets = await ctx.db.query("tickets").collect();
-    const reviews = await ctx.db.query("reviews").collect();
+    const [orders, tickets, reviews, payouts] = await Promise.all([
+      ctx.db.query("orders").collect(),
+      ctx.db.query("tickets").collect(),
+      ctx.db.query("reviews").collect(),
+      ctx.db.query("payouts").collect(),
+    ]);
     return {
       toPack: orders.filter((order) => order.status === "paid").length,
       toShip: orders.filter((order) => order.status === "packing").length,
       openTickets: tickets.filter((ticket) => ticket.status === "open").length,
       pendingReviews: reviews.filter((review) => review.status === "pending").length,
+      requestedPayouts: payouts.filter((payout) => payout.status === "requested").length,
     };
   },
 });
@@ -24,14 +28,26 @@ export const listCustomers = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const customers = await ctx.db.query("customers").collect();
-    const orders = await ctx.db.query("orders").collect();
-    return customers.map((customer) => {
-      const paid = orders.filter((order) => order.customerId === customer._id && isRecognised(order.status));
-      const spend = paid.reduce((sum, order) => sum + order.totalCents, 0);
-      const last = paid.map((order) => order.paidAt ?? order.createdAt).sort((a, b) => b - a)[0];
-      return { customer, paidOrders: paid.length, spendCents: spend, lastPaidAt: last ?? null };
-    });
+    const [customers, orders] = await Promise.all([
+      ctx.db.query("customers").collect(),
+      ctx.db.query("orders").collect(),
+    ]);
+    return customers
+      .map((customer) => {
+        const paid = orders.filter(
+          (order) => order.customerId === customer._id && isRecognised(order.status),
+        );
+        const spend = paid.reduce((sum, order) => sum + order.totalCents, 0);
+        const last = paid.map((order) => order.paidAt ?? order.createdAt).sort((a, b) => b - a)[0];
+        return {
+          customer,
+          paidOrders: paid.length,
+          totalOrders: orders.filter((order) => order.customerId === customer._id).length,
+          spendCents: spend,
+          lastPaidAt: last ?? null,
+        };
+      })
+      .sort((a, b) => (b.lastPaidAt ?? b.customer.createdAt) - (a.lastPaidAt ?? a.customer.createdAt));
   },
 });
 
@@ -41,9 +57,93 @@ export const getCustomer = query({
     await assertStaffOrMachine(ctx, args.secret);
     const customer = await ctx.db.get(args.customerId);
     if (!customer) return null;
-    const orders = (await ctx.db.query("orders").collect()).filter((order) => order.customerId === customer._id);
-    const tickets = (await ctx.db.query("tickets").collect()).filter((ticket) => ticket.customerId === customer._id);
-    return { customer, orders, tickets };
+    const [allOrders, allTickets, allLines, allReviewReqs, allReviews] = await Promise.all([
+      ctx.db
+        .query("orders")
+        .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+        .collect(),
+      ctx.db.query("tickets").collect(),
+      ctx.db.query("orderItems").collect(),
+      ctx.db.query("reviewRequests").collect(),
+      ctx.db.query("reviews").collect(),
+    ]);
+
+    allOrders.sort((a, b) => b.createdAt - a.createdAt);
+    const orders = allOrders.map((order) => {
+      const lines = allLines.filter((l) => l.orderId === order._id);
+      const requestedSlugs = allReviewReqs
+        .filter((r) => r.orderId === order._id)
+        .map((r) => r.productSlug);
+      const reviewedSlugs = allReviews
+        .filter((r) => r.orderId === order._id)
+        .map((r) => r.productSlug);
+      return {
+        ...order,
+        lines,
+        requestedSlugs,
+        reviewedSlugs,
+      };
+    });
+
+    const paidOrders = orders.filter((o) => isRecognised(o.status));
+    const totalItems = paidOrders.reduce(
+      (sum, o) => sum + o.lines.reduce((lineSum, l) => lineSum + l.quantity, 0),
+      0,
+    );
+
+    const tickets = allTickets
+      .filter((ticket) => ticket.customerId === customer._id)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+
+    return { customer, orders, tickets, totalItems };
+  },
+});
+
+export const requestReview = mutation({
+  args: {
+    secret: v.string(),
+    orderId: v.id("orders"),
+    productSlug: v.string(),
+    productName: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const existing = await ctx.db
+      .query("reviewRequests")
+      .withIndex("by_order_and_slug", (q) =>
+        q.eq("orderId", args.orderId).eq("productSlug", args.productSlug),
+      )
+      .unique();
+    if (existing) return existing._id;
+
+    const now = Date.now();
+    const reqId = await ctx.db.insert("reviewRequests", {
+      orderId: args.orderId,
+      productSlug: args.productSlug,
+      createdAt: now,
+    });
+
+    const order = await ctx.db.get(args.orderId);
+    if (order?.customerId) {
+      const ticketId = await ctx.db.insert("tickets", {
+        customerId: order.customerId,
+        orderId: order._id,
+        email: order.email,
+        subject: `How is your ${args.productName} wearing?`,
+        status: "waiting",
+        createdAt: now,
+        updatedAt: now,
+        firstResponseAt: now,
+      });
+      await ctx.db.insert("ticketMessages", {
+        ticketId,
+        author: "staff",
+        body: `Thank you for your order (${order.reference ?? "OBT"}). Whenever you have put your ${args.productName} to work, you can leave a review under Reviews in your account.`,
+        createdAt: now,
+      });
+    }
+
+    return reqId;
   },
 });
 
@@ -54,7 +154,12 @@ export const saveProfile = mutation({
     name: v.string(),
     phone: v.optional(v.string()),
     address: v.optional(
-      v.object({ line: v.string(), city: v.string(), province: v.string(), postalCode: v.string() }),
+      v.object({
+        line: v.string(),
+        city: v.string(),
+        province: v.string(),
+        postalCode: v.string(),
+      }),
     ),
     newsletterOptIn: v.boolean(),
   },
@@ -91,7 +196,59 @@ export const listMyTickets = query({
       .unique();
     if (!customer) return [];
     const tickets = await ctx.db.query("tickets").collect();
-    return tickets.filter((ticket) => ticket.customerId === customer._id).sort((a, b) => b.updatedAt - a.updatedAt);
+    const mine = tickets
+      .filter((ticket) => ticket.customerId === customer._id)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+
+    return Promise.all(
+      mine.map(async (ticket) => {
+        const [messages, order] = await Promise.all([
+          ctx.db
+            .query("ticketMessages")
+            .withIndex("by_ticket", (q) => q.eq("ticketId", ticket._id))
+            .collect(),
+          ticket.orderId ? ctx.db.get(ticket.orderId) : Promise.resolve(null),
+        ]);
+        messages.sort((a, b) => a.createdAt - b.createdAt);
+        return {
+          ...ticket,
+          messages,
+          orderReference: order?.reference ?? null,
+        };
+      }),
+    );
+  },
+});
+
+export const replyMyTicket = mutation({
+  args: {
+    userId: v.string(),
+    ticketId: v.id("tickets"),
+    body: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    const ticket = await ctx.db.get(args.ticketId);
+    if (!customer || !ticket || ticket.customerId !== customer._id) {
+      throw new Error("Ticket not found");
+    }
+    const trimmed = args.body.trim();
+    if (!trimmed) throw new Error("Message cannot be empty");
+    const now = Date.now();
+    await ctx.db.insert("ticketMessages", {
+      ticketId: ticket._id,
+      author: "customer",
+      body: trimmed,
+      createdAt: now,
+    });
+    await ctx.db.patch(ticket._id, {
+      status: "open",
+      closedAt: undefined,
+      updatedAt: now,
+    });
   },
 });
 
@@ -99,8 +256,31 @@ export const listTickets = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const tickets = await ctx.db.query("tickets").collect();
-    return tickets.sort((a, b) => b.updatedAt - a.updatedAt);
+    const [tickets, customers, orders, messages] = await Promise.all([
+      ctx.db.query("tickets").collect(),
+      ctx.db.query("customers").collect(),
+      ctx.db.query("orders").collect(),
+      ctx.db.query("ticketMessages").collect(),
+    ]);
+    const customerMap = new Map(customers.map((c) => [c._id, c]));
+    const orderMap = new Map(orders.map((o) => [o._id, o]));
+    return tickets
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((ticket) => {
+        const thread = messages.filter((m) => m.ticketId === ticket._id);
+        const lastMsg = thread.sort((a, b) => b.createdAt - a.createdAt)[0];
+        const cust = ticket.customerId ? customerMap.get(ticket.customerId) : null;
+        const ord = ticket.orderId ? orderMap.get(ticket.orderId) : null;
+        return {
+          ...ticket,
+          customerName: cust?.name ?? ticket.email ?? "Guest",
+          customerEmail: cust?.email ?? ticket.email ?? "",
+          orderReference: ord?.reference ?? null,
+          messageCount: thread.length,
+          lastAuthor: lastMsg?.author ?? "customer",
+          preview: lastMsg?.body?.slice(0, 120) ?? "",
+        };
+      });
   },
 });
 
@@ -110,16 +290,27 @@ export const getTicket = query({
     await assertStaffOrMachine(ctx, args.secret);
     const ticket = await ctx.db.get(args.ticketId);
     if (!ticket) return null;
-    const messages = await ctx.db
-      .query("ticketMessages")
-      .withIndex("by_ticket", (q) => q.eq("ticketId", ticket._id))
-      .collect();
-    return { ticket, messages };
+    const [messages, customer, order] = await Promise.all([
+      ctx.db
+        .query("ticketMessages")
+        .withIndex("by_ticket", (q) => q.eq("ticketId", ticket._id))
+        .collect(),
+      ticket.customerId ? ctx.db.get(ticket.customerId) : Promise.resolve(null),
+      ticket.orderId ? ctx.db.get(ticket.orderId) : Promise.resolve(null),
+    ]);
+    messages.sort((a, b) => a.createdAt - b.createdAt);
+    return { ticket, messages, customer, order };
   },
 });
 
 export const replyTicket = mutation({
-  args: { secret: v.string(), ticketId: v.id("tickets"), body: v.string(), author: v.union(v.literal("staff"), v.literal("ai")) },
+  args: {
+    secret: v.string(),
+    ticketId: v.id("tickets"),
+    body: v.string(),
+    author: v.union(v.literal("staff"), v.literal("ai")),
+    nextStatus: v.optional(v.union(v.literal("open"), v.literal("waiting"), v.literal("closed"))),
+  },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
     const ticket = await ctx.db.get(args.ticketId);
@@ -128,19 +319,28 @@ export const replyTicket = mutation({
     await ctx.db.insert("ticketMessages", {
       ticketId: ticket._id,
       author: args.author,
-      body: args.body,
+      body: args.body.trim(),
       createdAt: now,
     });
+    const status = args.nextStatus ?? (args.author === "staff" ? "waiting" : ticket.status);
     await ctx.db.patch(ticket._id, {
+      status,
       updatedAt: now,
-      firstResponseAt: args.author === "staff" ? ticket.firstResponseAt ?? now : ticket.firstResponseAt,
+      closedAt: status === "closed" ? (ticket.closedAt ?? now) : undefined,
+      // AI replies NEVER count as human firstResponseAt
+      firstResponseAt:
+        args.author === "staff" ? (ticket.firstResponseAt ?? now) : ticket.firstResponseAt,
       autoAnswered: args.author === "ai" ? !ticket.firstResponseAt : false,
     });
   },
 });
 
 export const setTicketStatus = mutation({
-  args: { secret: v.string(), ticketId: v.id("tickets"), status: v.union(v.literal("open"), v.literal("waiting"), v.literal("closed")) },
+  args: {
+    secret: v.string(),
+    ticketId: v.id("tickets"),
+    status: v.union(v.literal("open"), v.literal("waiting"), v.literal("closed")),
+  },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
     const ticket = await ctx.db.get(args.ticketId);
@@ -155,24 +355,38 @@ export const setTicketStatus = mutation({
 });
 
 export const openTicket = mutation({
-  args: { userId: v.optional(v.string()), email: v.string(), subject: v.string(), body: v.string(), orderId: v.optional(v.id("orders")) },
+  args: {
+    userId: v.optional(v.string()),
+    email: v.string(),
+    subject: v.string(),
+    body: v.string(),
+    orderId: v.optional(v.id("orders")),
+  },
   handler: async (ctx, args) => {
     const now = Date.now();
     let customerId;
     if (args.userId) {
-      const customer = await ctx.db.query("customers").withIndex("by_user", (q) => q.eq("userId", args.userId!)).unique();
+      const customer = await ctx.db
+        .query("customers")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId!))
+        .unique();
       customerId = customer?._id;
     }
     const ticketId = await ctx.db.insert("tickets", {
       customerId,
       orderId: args.orderId,
       email: args.email,
-      subject: args.subject,
+      subject: args.subject.trim(),
       status: "open",
       createdAt: now,
       updatedAt: now,
     });
-    await ctx.db.insert("ticketMessages", { ticketId, author: "customer", body: args.body, createdAt: now });
+    await ctx.db.insert("ticketMessages", {
+      ticketId,
+      author: "customer",
+      body: args.body.trim(),
+      createdAt: now,
+    });
     return ticketId;
   },
 });
@@ -181,30 +395,86 @@ export const listReviews = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    return await ctx.db.query("reviews").collect();
+    const [reviews, customers, orders, products] = await Promise.all([
+      ctx.db.query("reviews").collect(),
+      ctx.db.query("customers").collect(),
+      ctx.db.query("orders").collect(),
+      ctx.db.query("products").collect(),
+    ]);
+    const custMap = new Map(customers.map((c) => [c._id, c]));
+    const ordMap = new Map(orders.map((o) => [o._id, o]));
+    const prodMap = new Map(products.map((p) => [p.slug, p]));
+    return reviews
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((review) => {
+        const cust = review.customerId ? custMap.get(review.customerId) : null;
+        const ord = review.orderId ? ordMap.get(review.orderId) : null;
+        const prod = prodMap.get(review.productSlug);
+        return {
+          ...review,
+          customerName: cust?.name ?? "Verified buyer",
+          customerEmail: cust?.email ?? "",
+          orderReference: ord?.reference ?? null,
+          productName: prod?.name ?? review.productSlug,
+          productImage: prod?.representative.src ?? "",
+        };
+      });
+  },
+});
+
+export const listMyReviews = query({
+  args: { userId: v.string() },
+  handler: async (ctx, args) => {
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!customer) return [];
+    const reviews = await ctx.db.query("reviews").collect();
+    return reviews
+      .filter((r) => r.customerId === customer._id)
+      .sort((a, b) => b.createdAt - a.createdAt);
   },
 });
 
 export const setReviewStatus = mutation({
-  args: { secret: v.string(), reviewId: v.id("reviews"), status: v.union(v.literal("published"), v.literal("rejected"), v.literal("pending")) },
+  args: {
+    secret: v.string(),
+    reviewId: v.id("reviews"),
+    status: v.union(v.literal("published"), v.literal("rejected"), v.literal("pending")),
+  },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
+    const review = await ctx.db.get(args.reviewId);
+    if (!review) throw new Error("Review not found");
     await ctx.db.patch(args.reviewId, { status: args.status, updatedAt: Date.now() });
+    return { productSlug: review.productSlug };
   },
 });
 
 export const submitReview = mutation({
-  args: { userId: v.string(), productSlug: v.string(), orderId: v.id("orders"), rating: v.number(), title: v.string(), body: v.string() },
+  args: {
+    userId: v.string(),
+    productSlug: v.string(),
+    orderId: v.id("orders"),
+    rating: v.number(),
+    title: v.string(),
+    body: v.string(),
+  },
   handler: async (ctx, args) => {
     if (args.body.trim().length < 24) throw new Error("Write at least 24 characters");
-    const customer = await ctx.db.query("customers").withIndex("by_user", (q) => q.eq("userId", args.userId)).unique();
+    const rating = Math.min(5, Math.max(1, Math.round(args.rating)));
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
     const now = Date.now();
     return await ctx.db.insert("reviews", {
       productSlug: args.productSlug,
       customerId: customer?._id,
       orderId: args.orderId,
-      rating: args.rating,
-      title: args.title,
+      rating,
+      title: args.title.trim(),
       body: args.body.trim(),
       status: "pending",
       createdAt: now,
@@ -216,8 +486,21 @@ export const submitReview = mutation({
 export const publishedReviews = query({
   args: { slug: v.string() },
   handler: async (ctx, args) => {
-    const rows = await ctx.db.query("reviews").withIndex("by_product", (q) => q.eq("productSlug", args.slug)).collect();
-    return rows.filter((row) => row.status === "published");
+    const [rows, customers] = await Promise.all([
+      ctx.db
+        .query("reviews")
+        .withIndex("by_product", (q) => q.eq("productSlug", args.slug))
+        .collect(),
+      ctx.db.query("customers").collect(),
+    ]);
+    const custMap = new Map(customers.map((c) => [c._id, c.name]));
+    return rows
+      .filter((row) => row.status === "published")
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((row) => ({
+        ...row,
+        authorName: row.customerId ? (custMap.get(row.customerId) ?? "Verified buyer") : "Verified buyer",
+      }));
   },
 });
 
@@ -227,7 +510,15 @@ export const listBanners = query({
     const now = Date.now();
     const rows = await ctx.db.query("banners").collect();
     return rows
-      .map((banner) => ({ ...banner, live: banner.enabled && banner.startsAt <= now && banner.endsAt >= now }))
+      .map((banner) => {
+        const live = banner.enabled && banner.startsAt <= now && banner.endsAt >= now;
+        const scheduled = banner.enabled && banner.startsAt > now;
+        return {
+          ...banner,
+          live,
+          state: live ? ("live" as const) : scheduled ? ("scheduled" as const) : ("off" as const),
+        };
+      })
       .sort((a, b) => a.sortOrder - b.sortOrder);
   },
 });
@@ -241,19 +532,32 @@ export const saveBanner = mutation({
     body: v.string(),
     linkText: v.string(),
     href: v.string(),
+    image: v.optional(v.string()),
     theme: v.union(v.literal("dark"), v.literal("light"), v.literal("accent")),
     startsAt: v.number(),
     endsAt: v.number(),
     enabled: v.boolean(),
+    sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const { secret: _secret, id, ...rest } = args;
+    const { secret: _secret, id, sortOrder, ...rest } = args;
     if (id) {
-      await ctx.db.patch(id, rest);
+      await ctx.db.patch(id, {
+        ...rest,
+        ...(typeof sortOrder === "number" ? { sortOrder } : {}),
+      });
       return id;
     }
-    return await ctx.db.insert("banners", { ...rest, sortOrder: Date.now() });
+    return await ctx.db.insert("banners", { ...rest, sortOrder: sortOrder ?? Date.now() });
+  },
+});
+
+export const toggleBanner = mutation({
+  args: { secret: v.string(), id: v.id("banners"), enabled: v.boolean() },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    await ctx.db.patch(args.id, { enabled: args.enabled });
   },
 });
 
@@ -274,6 +578,18 @@ export const listBroadcasts = query({
   },
 });
 
+export const listAllBroadcasts = query({
+  args: secret,
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const now = Date.now();
+    const rows = await ctx.db.query("broadcasts").collect();
+    return rows
+      .sort((a, b) => b.startsAt - a.startsAt)
+      .map((row) => ({ ...row, active: row.endsAt >= now }));
+  },
+});
+
 export const saveBroadcast = mutation({
   args: {
     secret: v.string(),
@@ -286,11 +602,11 @@ export const saveBroadcast = mutation({
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
     const now = Date.now();
-    const days = args.days ?? 10;
+    const days = Math.max(1, args.days ?? 10);
     return await ctx.db.insert("broadcasts", {
-      title: args.title,
-      body: args.body,
-      code: args.code,
+      title: args.title.trim(),
+      body: args.body.trim(),
+      code: args.code?.trim().toUpperCase() || undefined,
       discountPercent: args.discountPercent,
       startsAt: now,
       endsAt: now + days * 24 * 60 * 60 * 1000,
@@ -299,20 +615,38 @@ export const saveBroadcast = mutation({
   },
 });
 
+export const deleteBroadcast = mutation({
+  args: { secret: v.string(), id: v.id("broadcasts") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    await ctx.db.delete(args.id);
+  },
+});
+
 export const codePercent = query({
   args: { code: v.string() },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const normalized = args.code.trim().toUpperCase();
+    if (!normalized) return null;
     const affiliate = await ctx.db
       .query("affiliates")
-      .withIndex("by_code", (q) => q.eq("code", args.code.toUpperCase()))
+      .withIndex("by_code", (q) => q.eq("code", normalized))
       .unique();
     if (affiliate && affiliate.status === "active") {
-      return { kind: "affiliate" as const, percent: affiliate.discountPercent, affiliateId: affiliate._id };
+      return {
+        kind: "affiliate" as const,
+        percent: affiliate.discountPercent,
+        affiliateId: affiliate._id,
+      };
     }
     const posts = await ctx.db.query("broadcasts").collect();
-    const post = posts.find((item) => item.code?.toUpperCase() === args.code.toUpperCase() && item.endsAt >= now);
-    if (post?.discountPercent) return { kind: "broadcast" as const, percent: post.discountPercent };
+    const post = posts.find(
+      (item) => item.code?.toUpperCase() === normalized && item.endsAt >= now,
+    );
+    if (post?.discountPercent) {
+      return { kind: "broadcast" as const, percent: post.discountPercent };
+    }
     return null;
   },
 });
@@ -321,12 +655,60 @@ export const listAffiliates = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const affiliates = await ctx.db.query("affiliates").collect();
-    const banks = await ctx.db.query("affiliateBankDetails").collect();
-    return affiliates.map((affiliate) => ({
-      ...affiliate,
-      bankDetailsOnFile: banks.some((bank) => bank.affiliateId === affiliate._id),
-    }));
+    const [affiliates, banks, agreements, attributions, orders, ledger] = await Promise.all([
+      ctx.db.query("affiliates").collect(),
+      ctx.db.query("affiliateBankDetails").collect(),
+      ctx.db.query("affiliateAgreements").collect(),
+      ctx.db.query("affiliateAttribution").collect(),
+      ctx.db.query("orders").collect(),
+      ctx.db.query("affiliateCredit").collect(),
+    ]);
+
+    const orderMap = new Map(orders.map((o) => [o._id, o]));
+
+    return affiliates
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((affiliate) => {
+        const attrs = attributions.filter(
+          (a) => a.affiliateId === affiliate._id || a.code === affiliate.code,
+        );
+        const directOrders = orders.filter(
+          (o) =>
+            o.affiliateId === affiliate._id ||
+            o.affiliateCode?.toUpperCase() === affiliate.code.toUpperCase(),
+        );
+        const relatedIds = new Set([
+          ...attrs.map((a) => a.orderId),
+          ...directOrders.map((o) => o._id),
+        ]);
+        const relatedOrders = [...relatedIds]
+          .map((id) => orderMap.get(id))
+          .filter((o): o is NonNullable<typeof o> => Boolean(o));
+
+        const paid = relatedOrders.filter((o) => isRecognised(o.status));
+        const waiting = relatedOrders.filter(
+          (o) => o.status === "pending_payment" || o.status === "pending",
+        );
+        const attributedRevenueCents = paid.reduce(
+          (sum, o) => sum + (o.goodsCents ?? o.totalCents),
+          0,
+        );
+        const entries = ledger
+          .filter((entry) => entry.affiliateId === affiliate._id)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        const commissionOwedCents = entries[0]?.balanceCents ?? 0;
+
+        // Desk strictly sees boolean bankDetailsOnFile, NEVER raw account numbers
+        return {
+          ...affiliate,
+          bankDetailsOnFile: banks.some((bank) => bank.affiliateId === affiliate._id),
+          agreementSigned: agreements.some((ag) => ag.affiliateId === affiliate._id),
+          paidOrders: paid.length,
+          waitingOrders: waiting.length,
+          attributedRevenueCents,
+          commissionOwedCents,
+        };
+      });
   },
 });
 
@@ -338,17 +720,397 @@ export const saveAffiliate = mutation({
     code: v.string(),
     discountPercent: v.number(),
     commissionPercent: v.number(),
+    notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
+    const normalizedCode = args.code.trim().toUpperCase();
+    const existing = await ctx.db
+      .query("affiliates")
+      .withIndex("by_code", (q) => q.eq("code", normalizedCode))
+      .unique();
+    if (existing) throw new Error("An affiliate with that code already exists");
     return await ctx.db.insert("affiliates", {
-      name: args.name,
-      email: args.email,
-      code: args.code.toUpperCase(),
-      discountPercent: args.discountPercent,
-      commissionPercent: args.commissionPercent,
+      name: args.name.trim(),
+      email: args.email.trim().toLowerCase(),
+      code: normalizedCode,
+      discountPercent: Math.min(50, Math.max(1, Math.round(args.discountPercent))),
+      commissionPercent: Math.min(50, Math.max(1, Math.round(args.commissionPercent))),
       status: "active",
+      notes: args.notes?.trim() || undefined,
       createdAt: Date.now(),
+    });
+  },
+});
+
+export const setAffiliateStatus = mutation({
+  args: {
+    secret: v.string(),
+    id: v.id("affiliates"),
+    status: v.union(v.literal("active"), v.literal("paused")),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    await ctx.db.patch(args.id, { status: args.status });
+  },
+});
+
+export const deleteAffiliate = mutation({
+  args: { secret: v.string(), id: v.id("affiliates") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    await ctx.db.delete(args.id);
+  },
+});
+
+export const listPayouts = query({
+  args: secret,
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const [payouts, affiliates, banks, attributions, orders] = await Promise.all([
+      ctx.db.query("payouts").collect(),
+      ctx.db.query("affiliates").collect(),
+      ctx.db.query("affiliateBankDetails").collect(),
+      ctx.db.query("affiliateAttribution").collect(),
+      ctx.db.query("orders").collect(),
+    ]);
+
+    const affMap = new Map(affiliates.map((a) => [a._id, a]));
+    const bankSet = new Set(banks.map((b) => b.affiliateId));
+    const recognisedIds = new Set(orders.filter((o) => isRecognised(o.status)).map((o) => o._id));
+
+    const requestedCents = payouts
+      .filter((p) => p.status === "requested")
+      .reduce((sum, p) => sum + p.amountCents, 0);
+    const paidOutCents = payouts
+      .filter((p) => p.status === "paid")
+      .reduce((sum, p) => sum + p.amountCents, 0);
+    const creditBonusCents = payouts
+      .filter((p) => p.status === "paid" && p.method === "store_credit")
+      .reduce((sum, p) => sum + (p.bonusCents ?? Math.round(p.amountCents * 0.1)), 0);
+    const discountGivenCents = attributions
+      .filter((a) => recognisedIds.has(a.orderId))
+      .reduce((sum, a) => sum + a.discountCents, 0);
+
+    const rows = await Promise.all(
+      payouts
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(async (payout) => {
+          const aff = affMap.get(payout.affiliateId);
+          const proofUrl = payout.proofStorageId
+            ? await ctx.storage.getUrl(payout.proofStorageId)
+            : (payout.proofPath ?? null);
+          return {
+            ...payout,
+            affiliateName: aff?.name ?? "Partner",
+            affiliateEmail: aff?.email ?? "",
+            affiliateCode: aff?.code ?? "",
+            bankDetailsOnFile: bankSet.has(payout.affiliateId),
+            proofUrl,
+          };
+        }),
+    );
+
+    return {
+      stats: {
+        requestedCount: payouts.filter((p) => p.status === "requested").length,
+        requestedCents,
+        paidOutCents,
+        creditBonusCents,
+        discountGivenCents,
+      },
+      rows,
+    };
+  },
+});
+
+export const generateProofUploadUrl = mutation({
+  args: secret,
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const decidePayout = mutation({
+  args: {
+    secret: v.string(),
+    payoutId: v.id("payouts"),
+    decision: v.union(v.literal("approve"), v.literal("reject")),
+    reason: v.optional(v.string()),
+    proofStorageId: v.optional(v.id("_storage")),
+    proofPath: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const payout = await ctx.db.get(args.payoutId);
+    if (!payout) throw new Error("Payout not found");
+    if (payout.status !== "requested") throw new Error("Payout already settled");
+
+    const now = Date.now();
+    if (args.decision === "reject") {
+      await ctx.db.patch(payout._id, {
+        status: "rejected",
+        reason: args.reason?.trim() || "Declined by operations",
+        updatedAt: now,
+      });
+      return;
+    }
+
+    const ledger = await ctx.db
+      .query("affiliateCredit")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", payout.affiliateId))
+      .collect();
+    ledger.sort((a, b) => b.createdAt - a.createdAt);
+    const prevBalance = ledger[0]?.balanceCents ?? 0;
+    const nextBalance = Math.max(0, prevBalance - payout.amountCents);
+
+    const bonusCents = payout.method === "store_credit" ? Math.round(payout.amountCents * 0.1) : 0;
+
+    await ctx.db.patch(payout._id, {
+      status: "paid",
+      bonusCents: bonusCents || undefined,
+      proofStorageId: args.proofStorageId,
+      proofPath: args.proofPath,
+      updatedAt: now,
+    });
+
+    await ctx.db.insert("affiliateCredit", {
+      affiliateId: payout.affiliateId,
+      amountCents: -payout.amountCents,
+      balanceCents: nextBalance,
+      type: "spent",
+      note:
+        payout.method === "store_credit"
+          ? "Converted to store credit"
+          : "Settled via bank transfer",
+      createdAt: now,
+    });
+
+    if (payout.method === "store_credit") {
+      await ctx.db.insert("affiliateCredit", {
+        affiliateId: payout.affiliateId,
+        amountCents: bonusCents,
+        balanceCents: nextBalance,
+        type: "granted",
+        note: "+10% store credit bonus granted",
+        createdAt: now + 1,
+      });
+
+      // Credit partner's shopper account if they have a customer profile
+      const affiliate = await ctx.db.get(payout.affiliateId);
+      if (affiliate) {
+        const customer = await ctx.db
+          .query("customers")
+          .withIndex("by_email", (q) => q.eq("email", affiliate.email))
+          .first();
+        if (customer) {
+          const totalStoreCredit = payout.amountCents + bonusCents;
+          await ctx.db.insert("customerCredits", {
+            customerId: customer._id,
+            amountCents: totalStoreCredit,
+            remainingCents: totalStoreCredit,
+            expiresAt: now + 90 * 24 * 60 * 60 * 1000,
+            createdAt: now,
+          });
+        }
+      }
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Partner Portal (/affiliate)
+// ---------------------------------------------------------------------------
+
+export const partnerByEmail = query({
+  args: { email: v.string() },
+  handler: async (ctx, args) => {
+    const normalized = args.email.trim().toLowerCase();
+    if (!normalized) return null;
+    const all = await ctx.db.query("affiliates").collect();
+    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
+    if (!affiliate) return null;
+
+    const [agreements, banks, ledger, payouts, attributions, orders] = await Promise.all([
+      ctx.db
+        .query("affiliateAgreements")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .collect(),
+      ctx.db
+        .query("affiliateBankDetails")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .collect(),
+      ctx.db
+        .query("affiliateCredit")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .collect(),
+      ctx.db.query("payouts").collect(),
+      ctx.db.query("affiliateAttribution").collect(),
+      ctx.db.query("orders").collect(),
+    ]);
+
+    agreements.sort((a, b) => b.signedAt - a.signedAt);
+    ledger.sort((a, b) => b.createdAt - a.createdAt);
+    const bank = banks[0] ?? null;
+
+    const orderMap = new Map(orders.map((o) => [o._id, o]));
+    const myAttrs = attributions.filter((a) => a.affiliateId === affiliate._id);
+    const paidAttrs = myAttrs.filter((a) => {
+      const o = orderMap.get(a.orderId);
+      return o && isRecognised(o.status);
+    });
+    const waitingAttrs = myAttrs.filter((a) => {
+      const o = orderMap.get(a.orderId);
+      return o && (o.status === "pending_payment" || o.status === "pending");
+    });
+
+    const myPayouts = payouts
+      .filter((p) => p.affiliateId === affiliate._id)
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+    const requestedPendingCents = myPayouts
+      .filter((p) => p.status === "requested")
+      .reduce((sum, p) => sum + p.amountCents, 0);
+
+    const balanceCents = ledger[0]?.balanceCents ?? 0;
+
+    return {
+      affiliate,
+      agreement: agreements[0] ?? null,
+      bankSummary: bank
+        ? {
+            accountName: bank.accountName,
+            bankName: bank.bankName,
+            maskedAccount: `•••• ${bank.accountNumber.slice(-4)}`,
+            branchCode: bank.branchCode,
+            updatedAt: bank.updatedAt,
+          }
+        : null,
+      balanceCents,
+      availableToRequestCents: Math.max(0, balanceCents - requestedPendingCents),
+      paidOrders: paidAttrs.length,
+      waitingOrders: waitingAttrs.length,
+      attributedRevenueCents: paidAttrs.reduce((sum, a) => {
+        const o = orderMap.get(a.orderId);
+        return sum + (o?.goodsCents ?? o?.totalCents ?? 0);
+      }, 0),
+      ledger: ledger.slice(0, 20),
+      payouts: myPayouts,
+    };
+  },
+});
+
+export const signAffiliateAgreement = mutation({
+  args: {
+    email: v.string(),
+    signedName: v.string(),
+    documentHash: v.string(),
+    version: v.string(),
+    ip: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const normalized = args.email.trim().toLowerCase();
+    const all = await ctx.db.query("affiliates").collect();
+    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
+    if (!affiliate) throw new Error("Partner profile not found");
+    if (args.signedName.trim().length < 2) throw new Error("Enter your full legal name");
+    return await ctx.db.insert("affiliateAgreements", {
+      affiliateId: affiliate._id,
+      documentHash: args.documentHash,
+      version: args.version,
+      signedName: args.signedName.trim(),
+      ip: args.ip,
+      signedAt: Date.now(),
+    });
+  },
+});
+
+export const saveAffiliateBankDetails = mutation({
+  args: {
+    email: v.string(),
+    accountName: v.string(),
+    bankName: v.string(),
+    accountNumber: v.string(),
+    branchCode: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const normalized = args.email.trim().toLowerCase();
+    const all = await ctx.db.query("affiliates").collect();
+    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
+    if (!affiliate) throw new Error("Partner profile not found");
+    const existing = await ctx.db
+      .query("affiliateBankDetails")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+      .unique();
+    const payload = {
+      affiliateId: affiliate._id,
+      accountName: args.accountName.trim(),
+      bankName: args.bankName.trim(),
+      accountNumber: args.accountNumber.replace(/\s+/g, ""),
+      branchCode: args.branchCode.trim(),
+      updatedAt: Date.now(),
+    };
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+    return await ctx.db.insert("affiliateBankDetails", payload);
+  },
+});
+
+export const requestAffiliatePayout = mutation({
+  args: {
+    email: v.string(),
+    amountCents: v.number(),
+    method: v.union(v.literal("store_credit"), v.literal("bank")),
+  },
+  handler: async (ctx, args) => {
+    const normalized = args.email.trim().toLowerCase();
+    const all = await ctx.db.query("affiliates").collect();
+    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
+    if (!affiliate) throw new Error("Partner profile not found");
+    if (args.amountCents < 5_000) throw new Error("Minimum payout request is R50");
+
+    const agreements = await ctx.db
+      .query("affiliateAgreements")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+      .collect();
+    if (agreements.length === 0) throw new Error("Sign the partner agreement before requesting a payout");
+
+    if (args.method === "bank") {
+      const bank = await ctx.db
+        .query("affiliateBankDetails")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .unique();
+      if (!bank) throw new Error("Save your bank details before requesting a bank transfer");
+    }
+
+    const [ledger, payouts] = await Promise.all([
+      ctx.db
+        .query("affiliateCredit")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .collect(),
+      ctx.db.query("payouts").collect(),
+    ]);
+    ledger.sort((a, b) => b.createdAt - a.createdAt);
+    const balance = ledger[0]?.balanceCents ?? 0;
+    const pending = payouts
+      .filter((p) => p.affiliateId === affiliate._id && p.status === "requested")
+      .reduce((sum, p) => sum + p.amountCents, 0);
+
+    if (args.amountCents > balance - pending) {
+      throw new Error("Amount exceeds your available balance");
+    }
+
+    const now = Date.now();
+    return await ctx.db.insert("payouts", {
+      affiliateId: affiliate._id,
+      amountCents: args.amountCents,
+      method: args.method,
+      status: "requested",
+      createdAt: now,
+      updatedAt: now,
     });
   },
 });
@@ -362,10 +1124,22 @@ export const recordEvent = mutation({
     referrer: v.optional(v.string()),
     host: v.optional(v.string()),
     slug: v.optional(v.string()),
+    affiliateCode: v.optional(v.string()),
+    color: v.optional(v.string()),
+    photoIndex: v.optional(v.number()),
+    dwellSeconds: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const host = args.host ?? "";
-    if (host.includes("localhost") || host.includes("127.0.0.1") || host.endsWith(".local")) return null;
+    const host = (args.host ?? "").toLowerCase();
+    if (
+      host.includes("localhost") ||
+      host.includes("127.0.0.1") ||
+      host === "0.0.0.0" ||
+      host === "[::1]" ||
+      host.endsWith(".local")
+    ) {
+      return null;
+    }
     return await ctx.db.insert("events", { ...args, createdAt: Date.now() });
   },
 });

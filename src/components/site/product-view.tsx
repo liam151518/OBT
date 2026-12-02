@@ -2,17 +2,33 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { getAllProducts } from "@/data/products";
 import { sizeChartFor } from "@/data/sizing";
+import { trackShopEvent } from "@/lib/analytics-client";
 import { addCartLine, openBagDrawer } from "@/lib/cart-store";
-import { formatCents } from "@/lib/format";
+import { formatCents, formatShortDate } from "@/lib/format";
 import { FOUNDER_NOTE, FOUNDER_RATE, PACK_TIERS, packRate, type PackSize } from "@/lib/order-summary";
 import { ProductCard, productImages } from "@/components/site/product-card";
 import { ProductGallery } from "@/components/site/product-gallery";
 
-export function ProductView({ product }: { product: Product }) {
+export type PublishedReviewItem = {
+  _id: string;
+  rating: number;
+  title: string;
+  body: string;
+  authorName: string;
+  createdAt: number;
+};
+
+export function ProductView({
+  product,
+  reviews = [],
+}: {
+  product: Product;
+  reviews?: PublishedReviewItem[];
+}) {
   const [color, setColor] = useState(product.representative.colorName);
   const [size, setSize] = useState<string | null>(null);
   const [packSize, setPackSize] = useState<PackSize>(1);
@@ -20,6 +36,38 @@ export function ProductView({ product }: { product: Product }) {
   const [imageIndex, setImageIndex] = useState(0);
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "adding" | "added" | "error">("idle");
+  const mountTimeRef = useRef<number>(Date.now());
+  const maxScrollRef = useRef<number>(0);
+
+  useEffect(() => {
+    mountTimeRef.current = Date.now();
+    maxScrollRef.current = 0;
+    trackShopEvent("product_viewed", {
+      slug: product.slug,
+      name: product.name,
+      price: product.price,
+    });
+
+    function onScroll() {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollable > 0) {
+        const pct = Math.min(100, Math.round((window.scrollY / scrollable) * 100));
+        if (pct > maxScrollRef.current) maxScrollRef.current = pct;
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      const dwellSeconds = Math.round((Date.now() - mountTimeRef.current) / 1000);
+      if (dwellSeconds >= 2) {
+        trackShopEvent("product_engaged", {
+          slug: product.slug,
+          dwellSeconds,
+          maxScrollPct: maxScrollRef.current,
+        });
+      }
+    };
+  }, [product.slug, product.name, product.price]);
 
   const variant = product.variants.find((item) => item.colorName === color) ?? product.variants[0];
   const images = useMemo(() => {
@@ -92,7 +140,10 @@ export function ProductView({ product }: { product: Product }) {
           images={images}
           alt={`${product.name} in ${color}`}
           index={imageIndex}
-          onIndex={setImageIndex}
+          onIndex={(nextIdx) => {
+            setImageIndex(nextIdx);
+            trackShopEvent("gallery_navigated", { slug: product.slug, photoIndex: nextIdx, color });
+          }}
         />
 
         <div className="lg:pt-2">
@@ -129,6 +180,7 @@ export function ProductView({ product }: { product: Product }) {
                     setColor(item.colorName);
                     setImageIndex(0);
                     setStatus("idle");
+                    trackShopEvent("variant_selected", { slug: product.slug, color: item.colorName });
                   }}
                   className={`h-14 w-14 overflow-hidden bg-white ${selected ? "outline outline-1 outline-ink" : ""}`}
                 >
@@ -159,6 +211,7 @@ export function ProductView({ product }: { product: Product }) {
                       onClick={() => {
                         setFounderPack(false);
                         setPackSize(tier.size);
+                        trackShopEvent("pack_selected", { slug: product.slug, packSize: tier.size });
                       }}
                       aria-pressed={selected && !useFounder}
                       className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
@@ -355,8 +408,8 @@ export function ProductView({ product }: { product: Product }) {
               onToggle={() => setOpenPanel(openPanel === "ship" ? null : "ship")}
             >
               <p>
-                Shipping and returns are outlined in our policies. Checkout is still being finished, so an order from
-                the cart is confirmed with us directly for now.
+                Free standard courier delivery across South Africa over R1,000. Returns and exchanges are outlined in
+                our policies.
               </p>
               <Link href="/policies#returns" className="mt-2 inline-block underline underline-offset-4">
                 Read returns
@@ -386,6 +439,33 @@ export function ProductView({ product }: { product: Product }) {
           />
         </div>
       </section>
+
+      {reviews.length > 0 ? (
+        <section className="mx-auto max-w-[1440px] border-t border-black/10 px-4 py-12 sm:px-8">
+          <h2 className="font-serif text-3xl tracking-tight">Verified reviews</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {reviews.map((rev) => (
+              <article key={rev._id} className="rounded-3xl bg-bone/65 p-6">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex gap-0.5 text-ember" aria-label={`${rev.rating} out of 5`}>
+                    {Array.from({ length: 5 }, (_, i) => (
+                      <span key={i} className={i < rev.rating ? "opacity-100" : "opacity-25"}>
+                        ★
+                      </span>
+                    ))}
+                  </span>
+                  <span className="tabular-nums text-xs text-ink/50">{formatShortDate(rev.createdAt)}</span>
+                </div>
+                <h3 className="mt-3 font-medium text-ink">{rev.title}</h3>
+                <p className="mt-1.5 text-sm leading-6 text-ink/75">{rev.body}</p>
+                <p className="mt-3 text-xs font-medium uppercase tracking-[0.12em] text-ink/50">
+                  {rev.authorName}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {more.length > 0 ? (
         <section className="mx-auto max-w-[1440px] px-4 pb-16 sm:px-8">

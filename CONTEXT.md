@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 against `3226bf9`: 754 nodes, 1558 edges, 46 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02: 954 nodes, 2369 edges, 40 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -59,15 +59,15 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/contact` | Form saved with `contact.submit`, and a ticket is opened for the desk |
 | `/policies` | Privacy, Returns, Terms, Accessibility |
 | `/ig` | Instagram placeholder |
-| `/cart` | Standalone bag. No shop header or footer. Empty bag hides the zero total and shows the three products. |
-| `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in is required. Same buying header as the bag. |
-| `/account` | Shop chrome. Orders, newsletter, messages, reviews, profile. Store credit is shown in the header. |
-| `/sign-in`, `/sign-up` | Shop chrome. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
-| `/admin` | Staff desk. Visitors and visit-to-paid come from PostHog. Requires an admin email and a fresh authenticator code at `/admin/mfa` |
-| `/affiliate` | Partner portal, inside the shop chrome |
-| `/design-preview` | Desk visual fixtures. Disallowed in robots |
+| `/cart` | Standalone buying room. Two-column bag with white-ground photos, pack selector, keep-offer, two-stage delivery/credit progress, and promo code input. |
+| `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in required. SA address combobox, custom province select, Standard/Insured/Founder delivery cards, itemized invoice. |
+| `/account` | Standalone customer room (desktop rail, mobile top bar & bottom dock). Orders, newsletter, messages, reviews, profile, store credit, and link to The Desk for staff. |
+| `/sign-in`, `/sign-up` | Standalone auth header. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
+| `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid & print slip, customers & loyalty, support SLA, reviews, pricing/catalogue editor, affiliates, payouts, banners. Requires admin email + TOTP at `/admin/mfa`. |
+| `/affiliate` | Standalone `.portal` partner room: SHA-256 agreement signing, isolated bank vault, +10% store credit or EFT payout requests, commission ledger. |
+| `/design-preview` | Public deterministic QA harness (`RICH`, `EMPTY`, `OUT_OF_ORDER` fixtures inside `DeskShell`). Disallowed in robots. |
 
-Shop, account, sign-in, and the affiliate page use `src/components/site/site-shell.tsx` through `src/components/site/shop-frame.tsx` (ticker, frosted nav, search, bag button, footer). The bag button opens `src/components/buying/bag-drawer.tsx`. The bag, checkout, and return use `src/components/buying/buying-chrome.tsx` and do not use the shop header or footer. The desk has its own light chrome.
+Shop pages use `src/components/site/site-shell.tsx` through `src/components/site/shop-frame.tsx` (ticker, frosted nav, search, bag button, footer). The bag button opens `src/components/buying/bag-drawer.tsx`. The bag, checkout, return, account, sign-in, staff desk, and partner portal each use their own isolated room chrome without the marketing nav or footer. The desk scopes `.desk` (`#0F0F0F` dark rail & top bar around `#FAFAF8` canvas, `#FFFFFF` cards, `#C2410C` Ember accent).
 
 ## Hosting
 

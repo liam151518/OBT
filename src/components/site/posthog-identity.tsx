@@ -3,10 +3,15 @@
 import { useUser } from "@clerk/nextjs";
 import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
+import { captureLandingCampaign } from "@/lib/analytics-client";
 
 export function PostHogIdentity() {
   const { isLoaded, isSignedIn, user } = useUser();
   const identified = useRef(false);
+
+  useEffect(() => {
+    captureLandingCampaign();
+  }, []);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -16,6 +21,7 @@ export function PostHogIdentity() {
     if (isSignedIn && user) {
       posthog.identify(user.id, {
         email: user.primaryEmailAddress?.emailAddress,
+        name: user.fullName ?? undefined,
       });
       identified.current = true;
       return;

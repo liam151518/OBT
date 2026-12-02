@@ -1,6 +1,7 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { assertStaffOrMachine } from "./lib/staff";
+import { assertStaffOrMachine, isRecognised } from "./lib/staff";
 
 const PRICES: Record<string, { price: number; cost: number; packEligible: boolean; summary: string }> = {
   "runner-cap": {
@@ -23,32 +24,93 @@ const PRICES: Record<string, { price: number; cost: number; packEligible: boolea
   },
 };
 
-function publicProduct(product: {
-  _id: unknown;
-  slug: string;
-  name: string;
-  category: string;
-  gender: string;
-  sizes: string[];
-  price?: number;
-  salePrice?: number;
-  onSale?: boolean;
-  status?: string;
-  packEligible?: boolean;
-  summary?: string;
-  description?: string;
-  material?: string;
-  fit?: string;
-  representative: { colorName: string; src: string; width: number; height: number };
-  accent: string;
-}) {
+async function resolveProductDetails(ctx: QueryCtx, productId: Id<"products">, fallbackSizes: string[]) {
+  const [variants, sizes, photos] = await Promise.all([
+    ctx.db
+      .query("productVariants")
+      .withIndex("by_product", (q) => q.eq("productId", productId))
+      .collect(),
+    ctx.db
+      .query("productSizes")
+      .withIndex("by_product", (q) => q.eq("productId", productId))
+      .collect(),
+    ctx.db
+      .query("productPhotos")
+      .withIndex("by_product", (q) => q.eq("productId", productId))
+      .collect(),
+  ]);
+
+  variants.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  sizes.sort((a, b) => a.sortOrder - b.sortOrder);
+  photos.sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const resolvedPhotos = await Promise.all(
+    photos.map(async (photo) => {
+      const url = photo.storageId ? await ctx.storage.getUrl(photo.storageId) : (photo.path ?? null);
+      return {
+        id: photo._id,
+        variantId: photo.variantId ?? null,
+        url: url ?? "",
+        sortOrder: photo.sortOrder,
+      };
+    }),
+  );
+
+  const validPhotos = resolvedPhotos.filter((p) => Boolean(p.url));
+
+  const resolvedVariants = variants.map((variant, idx) => {
+    const extraPhotos = validPhotos.filter((p) => p.variantId === variant._id).map((p) => p.url);
+    const mergedImages = extraPhotos.length > 0 ? [...extraPhotos, ...variant.images.filter((img) => !extraPhotos.includes(img))] : variant.images;
+    return {
+      id: variant._id,
+      name: variant.colorName,
+      colorId: variant.colorId,
+      hex: variant.hex ?? variant.accent,
+      src: mergedImages[0] ?? variant.src,
+      images: mergedImages,
+      sortOrder: variant.sortOrder ?? idx,
+    };
+  });
+
+  const resolvedSizes = sizes.length > 0 ? sizes.map((s) => s.label) : fallbackSizes;
+
+  return {
+    variants: resolvedVariants,
+    sizes: resolvedSizes,
+    photos: validPhotos,
+  };
+}
+
+function publicProduct(
+  product: {
+    _id: Id<"products">;
+    slug: string;
+    name: string;
+    category: string;
+    gender: string;
+    sizes: string[];
+    price?: number;
+    salePrice?: number;
+    onSale?: boolean;
+    status?: string;
+    packEligible?: boolean;
+    summary?: string;
+    description?: string;
+    material?: string;
+    fit?: string;
+    sortOrder?: number;
+    representative: { colorName: string; src: string; width: number; height: number };
+    accent: string;
+  },
+  resolvedSizes: string[],
+) {
   return {
     id: product._id,
     slug: product.slug,
     name: product.name,
     category: product.category,
     gender: product.gender,
-    sizes: product.sizes,
+    sizes: resolvedSizes,
     price: product.price ?? 0,
     salePrice: product.salePrice,
     onSale: product.onSale ?? false,
@@ -57,6 +119,7 @@ function publicProduct(product: {
     description: product.description ?? "",
     material: product.material ?? "",
     fit: product.fit ?? "",
+    sortOrder: product.sortOrder ?? 0,
     representative: product.representative,
     accent: product.accent,
     status: product.status ?? "live",
@@ -71,20 +134,11 @@ export const listRange = query({
     live.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
     const result = [];
     for (const product of live) {
-      const variants = await ctx.db
-        .query("productVariants")
-        .withIndex("by_product", (q) => q.eq("productId", product._id))
-        .collect();
+      const details = await resolveProductDetails(ctx, product._id, product.sizes);
       result.push({
-        ...publicProduct(product),
-        variants: variants.map((variant) => ({
-          id: variant._id,
-          name: variant.colorName,
-          hex: variant.hex ?? variant.accent,
-          src: variant.src,
-          images: variant.images,
-          sortOrder: variant.sortOrder ?? 0,
-        })),
+        ...publicProduct(product, details.sizes),
+        variants: details.variants,
+        photos: details.photos,
       });
     }
     return result;
@@ -99,19 +153,11 @@ export const getBySlug = query({
       .withIndex("by_slug", (q) => q.eq("slug", args.slug))
       .unique();
     if (!product || (product.status ?? "live") !== "live" || !product.active) return null;
-    const variants = await ctx.db
-      .query("productVariants")
-      .withIndex("by_product", (q) => q.eq("productId", product._id))
-      .collect();
+    const details = await resolveProductDetails(ctx, product._id, product.sizes);
     return {
-      ...publicProduct(product),
-      variants: variants.map((variant) => ({
-        id: variant._id,
-        name: variant.colorName,
-        hex: variant.hex ?? variant.accent,
-        src: variant.src,
-        images: variant.images,
-      })),
+      ...publicProduct(product, details.sizes),
+      variants: details.variants,
+      photos: details.photos,
     };
   },
 });
@@ -120,25 +166,67 @@ export const listForDesk = query({
   args: { secret: v.string() },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const products = await ctx.db.query("products").collect();
-    const lines = await ctx.db.query("orderItems").collect();
-    const orders = await ctx.db.query("orders").collect();
-    const recognised = new Set(
-      orders.filter((order) => ["paid", "packing", "shipped", "delivered"].includes(order.status)).map((order) => order._id),
-    );
+    const [products, lines, orders] = await Promise.all([
+      ctx.db.query("products").collect(),
+      ctx.db.query("orderItems").collect(),
+      ctx.db.query("orders").collect(),
+    ]);
+    products.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const recognised = new Set(orders.filter((order) => isRecognised(order.status)).map((order) => order._id));
     return Promise.all(
       products.map(async (product) => {
-        const variants = await ctx.db
-          .query("productVariants")
-          .withIndex("by_product", (q) => q.eq("productId", product._id))
-          .collect();
+        const details = await resolveProductDetails(ctx, product._id, product.sizes);
         const sold = lines.filter((line) => line.productSlug === product.slug && recognised.has(line.orderId));
         const qty = sold.reduce((sum, line) => sum + line.quantity, 0);
         const revenue = sold.reduce((sum, line) => sum + line.lineTotalCents, 0);
-        const cost = sold.reduce((sum, line) => sum + (line.unitCost ?? 0) * line.quantity, 0);
-        return { ...product, variants, soldQty: qty, revenueCents: revenue, costCents: cost };
+        const cost = sold.reduce((sum, line) => {
+          const rawCost = line.unitCost ?? 0;
+          const unitCostCents = rawCost > 0 && rawCost < 1_000 ? rawCost * 100 : rawCost;
+          return sum + unitCostCents * line.quantity;
+        }, 0);
+        return {
+          ...product,
+          resolvedSizes: details.sizes,
+          variants: details.variants,
+          photos: details.photos,
+          soldQty: qty,
+          revenueCents: revenue,
+          costCents: cost,
+        };
       }),
     );
+  },
+});
+
+export const getForDesk = query({
+  args: { secret: v.string(), id: v.id("products") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const product = await ctx.db.get(args.id);
+    if (!product) return null;
+    const [details, lines, orders] = await Promise.all([
+      resolveProductDetails(ctx, product._id, product.sizes),
+      ctx.db.query("orderItems").withIndex("by_slug", (q) => q.eq("productSlug", product.slug)).collect(),
+      ctx.db.query("orders").collect(),
+    ]);
+    const recognised = new Set(orders.filter((order) => isRecognised(order.status)).map((order) => order._id));
+    const sold = lines.filter((line) => recognised.has(line.orderId));
+    const qty = sold.reduce((sum, line) => sum + line.quantity, 0);
+    const revenue = sold.reduce((sum, line) => sum + line.lineTotalCents, 0);
+    const cost = sold.reduce((sum, line) => {
+      const rawCost = line.unitCost ?? 0;
+      const unitCostCents = rawCost > 0 && rawCost < 1_000 ? rawCost * 100 : rawCost;
+      return sum + unitCostCents * line.quantity;
+    }, 0);
+    return {
+      ...product,
+      resolvedSizes: details.sizes,
+      variants: details.variants,
+      photos: details.photos,
+      soldQty: qty,
+      revenueCents: revenue,
+      costCents: cost,
+    };
   },
 });
 
@@ -148,6 +236,8 @@ export const upsertProduct = mutation({
     id: v.optional(v.id("products")),
     slug: v.string(),
     name: v.string(),
+    category: v.optional(v.string()),
+    gender: v.optional(v.union(v.literal("female"), v.literal("male"), v.literal("unisex"))),
     summary: v.optional(v.string()),
     description: v.optional(v.string()),
     material: v.optional(v.string()),
@@ -158,13 +248,17 @@ export const upsertProduct = mutation({
     onSale: v.boolean(),
     salePrice: v.optional(v.number()),
     packEligible: v.boolean(),
+    sortOrder: v.optional(v.number()),
+    sizes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
     const now = Date.now();
     const patch = {
-      slug: args.slug,
-      name: args.name,
+      slug: args.slug.trim().toLowerCase(),
+      name: args.name.trim(),
+      ...(args.category ? { category: args.category } : {}),
+      ...(args.gender ? { gender: args.gender } : {}),
       summary: args.summary,
       description: args.description,
       material: args.material,
@@ -175,25 +269,180 @@ export const upsertProduct = mutation({
       onSale: args.onSale,
       salePrice: args.salePrice,
       packEligible: args.packEligible,
+      ...(typeof args.sortOrder === "number" ? { sortOrder: args.sortOrder } : {}),
+      ...(args.sizes ? { sizes: args.sizes } : {}),
       active: args.status !== "archived",
       updatedAt: now,
     };
-    if (args.id) {
-      await ctx.db.patch(args.id, patch);
-      return args.id;
+
+    let productId = args.id;
+    if (productId) {
+      await ctx.db.patch(productId, patch);
+    } else {
+      const sizeList = args.sizes ?? ["S", "M", "L", "XL"];
+      productId = await ctx.db.insert("products", {
+        ...patch,
+        productCode: args.slug.toUpperCase(),
+        gender: args.gender ?? "unisex",
+        category: args.category ?? "Tees",
+        sizes: sizeList,
+        variantCount: 0,
+        representative: { colorName: "Black", src: "/products/solid-color-t-shirt-black-1.webp", width: 1200, height: 1500 },
+        accent: "#0e0e0e",
+        tapstitchUrl: "",
+        createdAt: now,
+      });
     }
-    return await ctx.db.insert("products", {
-      ...patch,
-      productCode: args.slug.toUpperCase(),
-      gender: "unisex",
-      category: "Tees",
-      sizes: [],
-      variantCount: 0,
-      representative: { colorName: "Black", src: "", width: 1, height: 1 },
-      accent: "#1a1a1a",
-      tapstitchUrl: "",
-      createdAt: now,
+
+    if (args.sizes && productId) {
+      const existingSizes = await ctx.db
+        .query("productSizes")
+        .withIndex("by_product", (q) => q.eq("productId", productId!))
+        .collect();
+      for (const s of existingSizes) await ctx.db.delete(s._id);
+      for (let idx = 0; idx < args.sizes.length; idx += 1) {
+        const label = args.sizes[idx].trim();
+        if (!label) continue;
+        await ctx.db.insert("productSizes", {
+          productId,
+          label,
+          sortOrder: idx,
+        });
+      }
+    }
+
+    return productId;
+  },
+});
+
+export const saveVariant = mutation({
+  args: {
+    secret: v.string(),
+    productId: v.id("products"),
+    variantId: v.optional(v.id("productVariants")),
+    name: v.string(),
+    hex: v.string(),
+    src: v.optional(v.string()),
+    sortOrder: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const product = await ctx.db.get(args.productId);
+    if (!product) throw new Error("Product not found");
+    if (args.variantId) {
+      const existing = await ctx.db.get(args.variantId);
+      if (!existing) throw new Error("Variant not found");
+      await ctx.db.patch(args.variantId, {
+        colorName: args.name.trim(),
+        hex: args.hex,
+        accent: args.hex,
+        ...(args.src ? { src: args.src, images: existing.images.length ? existing.images : [args.src] } : {}),
+        ...(typeof args.sortOrder === "number" ? { sortOrder: args.sortOrder } : {}),
+      });
+      return args.variantId;
+    }
+    const siblings = await ctx.db
+      .query("productVariants")
+      .withIndex("by_product", (q) => q.eq("productId", args.productId))
+      .collect();
+    const hero = args.src || product.representative.src;
+    const id = await ctx.db.insert("productVariants", {
+      productId: args.productId,
+      colorName: args.name.trim(),
+      colorId: String(siblings.length + 1),
+      src: hero,
+      images: [hero],
+      accent: args.hex,
+      hex: args.hex,
+      sortOrder: args.sortOrder ?? siblings.length,
     });
+    await ctx.db.patch(args.productId, { variantCount: siblings.length + 1, updatedAt: Date.now() });
+    return id;
+  },
+});
+
+export const deleteVariant = mutation({
+  args: { secret: v.string(), variantId: v.id("productVariants") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const variant = await ctx.db.get(args.variantId);
+    if (!variant) return;
+    await ctx.db.delete(args.variantId);
+    const remaining = await ctx.db
+      .query("productVariants")
+      .withIndex("by_product", (q) => q.eq("productId", variant.productId))
+      .collect();
+    await ctx.db.patch(variant.productId, { variantCount: remaining.length, updatedAt: Date.now() });
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: { secret: v.string() },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const addProductPhoto = mutation({
+  args: {
+    secret: v.string(),
+    productId: v.id("products"),
+    variantId: v.optional(v.id("productVariants")),
+    storageId: v.optional(v.id("_storage")),
+    path: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const existing = await ctx.db
+      .query("productPhotos")
+      .withIndex("by_product", (q) => q.eq("productId", args.productId))
+      .collect();
+    const maxOrder = existing.reduce((max, p) => Math.max(max, p.sortOrder), -1);
+    return await ctx.db.insert("productPhotos", {
+      productId: args.productId,
+      variantId: args.variantId,
+      storageId: args.storageId,
+      path: args.path,
+      sortOrder: maxOrder + 1,
+    });
+  },
+});
+
+export const reorderProductPhoto = mutation({
+  args: {
+    secret: v.string(),
+    photoId: v.id("productPhotos"),
+    direction: v.union(v.literal("up"), v.literal("down")),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const target = await ctx.db.get(args.photoId);
+    if (!target) return;
+    const all = await ctx.db
+      .query("productPhotos")
+      .withIndex("by_product", (q) => q.eq("productId", target.productId))
+      .collect();
+    all.sort((a, b) => a.sortOrder - b.sortOrder);
+    const index = all.findIndex((p) => p._id === target._id);
+    const swapIndex = args.direction === "up" ? index - 1 : index + 1;
+    if (index < 0 || swapIndex < 0 || swapIndex >= all.length) return;
+    const neighbor = all[swapIndex];
+    await ctx.db.patch(target._id, { sortOrder: neighbor.sortOrder });
+    await ctx.db.patch(neighbor._id, { sortOrder: target.sortOrder });
+  },
+});
+
+export const deleteProductPhoto = mutation({
+  args: { secret: v.string(), photoId: v.id("productPhotos") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const photo = await ctx.db.get(args.photoId);
+    if (!photo) return;
+    if (photo.storageId) {
+      await ctx.storage.delete(photo.storageId).catch(() => null);
+    }
+    await ctx.db.delete(args.photoId);
   },
 });
 
