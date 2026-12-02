@@ -129,5 +129,5 @@ Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product
 - Hero film: `public/hero/placeholder-pin.mp4` (short, low resolution). Replace the file when the real brand film exists.
 - Dedicated women's silhouettes are not in the catalog yet. The Women's shop page is the notice and the waitlist.
 - Payment uses Stitch when `STITCH_CLIENT_ID` and `STITCH_CLIENT_SECRET` are set. Without them, checkout finishes on a test return URL and does not mark the order paid.
-- Account sign-in on the live site uses the Clerk production instance. Local development still uses the Clerk development keys in `.env.local`. Clerk email and the accounts portal still need the DNS records Clerk lists for `clerk`, `accounts`, `clkmail`, `clk._domainkey`, and `clk2._domainkey`. Do not change the existing SPF, the site DKIM, or DMARC.
+- Account sign-in on the live site uses the Clerk production instance. Sign-in and create-account offer Google as well as email and password. Local development still uses the Clerk development keys in `.env.local`. Clerk email and the accounts portal still need the DNS records Clerk lists for `clerk`, `accounts`, `clkmail`, `clk._domainkey`, and `clk2._domainkey`. Do not change the existing SPF, the site DKIM, or DMARC.
 - Instagram is a coming-soon page.

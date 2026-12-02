@@ -3,6 +3,7 @@
 import { useSignUp } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { GoogleAuthButton } from "@/components/site/google-auth-button";
 
 const field = "mt-1 h-12 w-full rounded-full border border-black/10 bg-white px-4 outline-none focus:ring-2 focus:ring-ink";
 
@@ -43,7 +44,17 @@ function SignUpForm() {
     <main className="mx-auto max-w-md px-4 pb-16">
       <div className="rounded-3xl bg-bone/55 p-8 sm:p-10">
         <h1 className="font-serif text-5xl tracking-tight">Create account</h1>
-        <form onSubmit={submit} className="mt-8 grid gap-4">
+        {pending ? null : (
+          <div className="mt-8">
+            <GoogleAuthButton mode="sign-up" next={next} disabled={fetchStatus === "fetching"} onError={setNotice} />
+            <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-ink/40">
+              <span className="h-px flex-1 bg-black/10" />
+              or
+              <span className="h-px flex-1 bg-black/10" />
+            </div>
+          </div>
+        )}
+        <form onSubmit={submit} className={pending ? "mt-8 grid gap-4" : "grid gap-4"}>
           <label className="text-sm">
             Email address
             <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" required className={field} />
