@@ -169,6 +169,18 @@ export function ProductView({
   const payCents = Math.round(shelfCents * rate);
   const chosenTier = PACK_TIERS.find((tier) => tier.size === chosenPack) ?? PACK_TIERS[0];
   const frontImage = variant?.images[0] || variant?.src || product.representative.src;
+  const offer = size ? variant?.sellable?.[size] : undefined;
+  const canBuy = !size
+    ? false
+    : useFounder
+      ? product.founderSellable?.[size] !== false
+      : !offer
+        ? true
+        : chosenPack === 5
+          ? offer.pack5
+          : chosenPack === 3
+            ? offer.pack3
+            : offer.single;
 
   const reviewPool = reviews.length > 0 ? reviews : allReviews;
   const avgRating =
@@ -177,7 +189,7 @@ export function ProductView({
       : 0;
 
   function onAdd() {
-    if (!size) return;
+    if (!size || !canBuy) return;
     addCartLine({
       slug: product.slug,
       name: product.name,
@@ -201,7 +213,9 @@ export function ProductView({
       ? "Added to bag"
       : !size
         ? "Select a size"
-        : useFounder
+        : !canBuy
+          ? "Sold out"
+          : useFounder
           ? `Add Founder's Pack · ${formatCents(payCents)}`
           : product.packEligible && chosenPack > 1
             ? `Add ${chosenTier.label} · ${formatCents(payCents)}`
@@ -324,9 +338,11 @@ export function ProductView({
             <ul className="mt-5 space-y-2 border-y border-black/[0.08] py-3.5 text-[13px] text-ink/80">
               <li className="flex items-center gap-2.5">
                 <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
-                  <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                  <span className={`h-2 w-2 rounded-full ${canBuy || !size ? "bg-[#15803D]" : "bg-ink/35"}`} />
                 </span>
-                <span>In stock · Dispatched across South Africa</span>
+                <span>
+                  {size && !canBuy ? "Sold out" : "In stock"} · Dispatched across South Africa
+                </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <svg
@@ -433,18 +449,23 @@ export function ProductView({
               <div className="mt-2 grid grid-cols-5 gap-2">
                 {product.sizes.map((item) => {
                   const active = size === item;
+                  const sizeOffer = variant?.sellable?.[item];
+                  const soldOut = sizeOffer ? !sizeOffer.single : false;
                   return (
                     <button
                       key={item}
                       type="button"
+                      disabled={soldOut}
                       onClick={() => {
                         setSize(item);
                         setStatus("idle");
                       }}
                       className={`h-11 rounded-lg border text-sm font-medium transition ${
-                        active
-                          ? "border-ink bg-ink text-white shadow-[0_2px_8px_rgba(14,14,14,0.14)]"
-                          : "border-black/15 bg-white text-ink hover:border-ink"
+                        soldOut
+                          ? "cursor-not-allowed border-black/10 bg-[#F8F7F4] text-ink/35 line-through"
+                          : active
+                            ? "border-ink bg-ink text-white shadow-[0_2px_8px_rgba(14,14,14,0.14)]"
+                            : "border-black/15 bg-white text-ink hover:border-ink"
                       } ${product.sizes.length === 1 ? "col-span-2" : ""}`}
                     >
                       {item}
@@ -470,6 +491,11 @@ export function ProductView({
                       <button
                         key={tier.size}
                         type="button"
+                        disabled={
+                          Boolean(size) &&
+                          Boolean(offer) &&
+                          ((tier.size === 3 && !offer?.pack3) || (tier.size === 5 && !offer?.pack5))
+                        }
                         onClick={() => {
                           setFounderPack(false);
                           setPackSize(tier.size);
@@ -526,6 +552,7 @@ export function ProductView({
                   {founderAvailable ? (
                   <button
                     type="button"
+                    disabled={size !== null && product.founderSellable?.[size] === false}
                     onClick={() => {
                       setFounderPack(true);
                       setStatus("idle");
@@ -584,7 +611,7 @@ export function ProductView({
             <button
               type="button"
               onClick={onAdd}
-              disabled={!size}
+              disabled={!size || !canBuy}
               className="mt-6 flex h-13 w-full items-center justify-center rounded-xl bg-ink text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(14,14,14,0.14)] transition hover:bg-black active:translate-y-px disabled:cursor-not-allowed disabled:bg-ink/25 disabled:shadow-none"
             >
               {addLabel}

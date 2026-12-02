@@ -27,6 +27,7 @@ export async function withLivePrices(products: Product[]): Promise<Product[]> {
                 src: v.src || product.variants[idx]?.src || product.representative.src,
                 images: v.images.length > 0 ? v.images : [v.src || product.representative.src],
                 accent: v.hex || "#0e0e0e",
+                sellable: v.sellable,
               }))
             : [];
         const liveNames = new Set(liveVariants.map((variant) => variant.colorName.toLowerCase()));
@@ -43,6 +44,7 @@ export async function withLivePrices(products: Product[]): Promise<Product[]> {
           sizes,
           variants,
           variantCount: variants.length,
+          founderSellable: row.founderSellable,
         };
       });
 

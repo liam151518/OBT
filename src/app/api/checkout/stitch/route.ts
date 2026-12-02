@@ -114,6 +114,7 @@ export async function POST(request: Request) {
 
   const reference = `OBT-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
+  try {
   await fetchMutation(api.checkout.place, {
     userId: body.userId,
     email: body.email || "guest@onebodytemple.co.za",
@@ -150,12 +151,18 @@ export async function POST(request: Request) {
       qty: line.qty,
       packSize: line.packSize,
       founderPack: line.founderPack,
+      founderColors: line.founderColors,
       unitPrice: line.unitShelfCents,
       unitCost: line.unitCostCents,
       lineTotalCents: line.lineTotalCents,
       image: line.image,
     })),
   });
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : "That piece is sold out";
+    const clean = message.replace(/^Uncaught Error:\s*/, "");
+    return NextResponse.json({ error: clean }, { status: 409 });
+  }
 
   const clientId = process.env.STITCH_CLIENT_ID;
   const secret = process.env.STITCH_CLIENT_SECRET;

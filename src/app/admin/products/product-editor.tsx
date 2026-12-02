@@ -23,6 +23,7 @@ import {
   removeBroadcastAction,
   removeVariantAction,
   saveProductAction,
+  saveStockAction,
 } from "./actions";
 
 export type DeskProductItem = {
@@ -42,7 +43,14 @@ export type DeskProductItem = {
   packEligible?: boolean;
   resolvedSizes: string[];
   representative: { src: string };
-  variants: { id: string; name: string; hex: string; src: string; images: string[] }[];
+  variants: {
+    id: string;
+    name: string;
+    hex: string;
+    src: string;
+    images: string[];
+    stockBySize?: Record<string, number>;
+  }[];
   photos: { id: string; variantId: string | null; url: string; sortOrder: number }[];
   soldQty: number;
   revenueCents: number;
@@ -554,18 +562,45 @@ function ProductEditorPane({
             <CardContent className="space-y-3">
               <div className="divide-y divide-[#E4E4E0] rounded-[8px] border border-[#E4E4E0]">
                 {product.variants.map((v) => (
-                  <div key={v.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-4 w-4 rounded-full ring-1 ring-black/15"
-                        style={{ backgroundColor: v.hex }}
+                  <div key={v.id} className="space-y-3 px-3 py-3 text-[13px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-4 w-4 rounded-full ring-1 ring-black/15"
+                          style={{ backgroundColor: v.hex }}
+                        />
+                        <span className="font-medium text-[#161616]">{v.name}</span>
+                        <span className="font-mono text-[11px] text-[#6E6E6E]">{v.hex}</span>
+                      </div>
+                      <ConfirmDelete
+                        onConfirm={() => removeVariantAction(v.id, product.slug, product._id)}
                       />
-                      <span className="font-medium text-[#161616]">{v.name}</span>
-                      <span className="font-mono text-[11px] text-[#6E6E6E]">{v.hex}</span>
                     </div>
-                    <ConfirmDelete
-                      onConfirm={() => removeVariantAction(v.id, product.slug, product._id)}
-                    />
+                    <form action={saveStockAction} className="space-y-2">
+                      <input type="hidden" name="variantId" value={v.id} />
+                      <input type="hidden" name="slug" value={product.slug} />
+                      <input type="hidden" name="productId" value={product._id} />
+                      <input type="hidden" name="sizes" value={product.resolvedSizes.join(",")} />
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {product.resolvedSizes.map((size) => (
+                          <label key={size} className="block text-[11px] font-medium text-[#5C5C5C]">
+                            {size}
+                            <DeskNumber
+                              name={`stock_${size}`}
+                              defaultValue={v.stockBySize?.[size] ?? 50}
+                              min={0}
+                              step={1}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <button
+                        type="submit"
+                        className="h-8 rounded-[8px] bg-[#161616] px-3 text-[12px] font-medium text-white"
+                      >
+                        Save stock
+                      </button>
+                    </form>
                   </div>
                 ))}
               </div>

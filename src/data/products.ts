@@ -6,12 +6,15 @@
 
 export type Gender = "female" | "male" | "unisex";
 
+export type SizeOffer = { single: boolean; pack3: boolean; pack5: boolean };
+
 export type ProductVariant = {
   colorName: string;
   colorId: string;
   src: string | null;
   images: string[];
   accent: string;
+  sellable?: Record<string, SizeOffer>;
 };
 
 export type Product = {
@@ -36,6 +39,7 @@ export type Product = {
   diskFolder: string;
   aliasUsed: boolean;
   variants: ProductVariant[];
+  founderSellable?: Record<string, boolean>;
 };
 
 export const PRODUCTS: Product[] = [

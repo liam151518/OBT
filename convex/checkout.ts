@@ -1,6 +1,7 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { assertStaffOrMachine, isRecognised } from "./lib/staff";
+import { demandForLine, stockForSize, stockMap, type StockMove } from "./lib/stock";
 
 const address = v.object({
   line: v.string(),
@@ -40,6 +41,7 @@ export const place = mutation({
         qty: v.number(),
         packSize: v.number(),
         founderPack: v.optional(v.boolean()),
+        founderColors: v.optional(v.array(v.string())),
         unitPrice: v.number(),
         unitCost: v.number(),
         lineTotalCents: v.number(),
@@ -49,6 +51,49 @@ export const place = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const moves = args.lines.flatMap((line) =>
+      demandForLine({
+        slug: line.slug,
+        color: line.color,
+        size: line.size,
+        qty: line.qty,
+        packSize: line.packSize,
+        founderPack: line.founderPack,
+        founderColors: line.founderColors,
+      }),
+    );
+    const grouped = new Map<string, StockMove>();
+    for (const move of moves) {
+      const key = `${move.slug}::${move.color.toLowerCase()}::${move.size}`;
+      const current = grouped.get(key);
+      if (current) current.units += move.units;
+      else grouped.set(key, { ...move });
+    }
+    const held: StockMove[] = [];
+    for (const move of grouped.values()) {
+      const product = await ctx.db
+        .query("products")
+        .withIndex("by_slug", (q) => q.eq("slug", move.slug))
+        .unique();
+      if (!product) throw new Error("That piece is no longer in the catalog");
+      const variants = await ctx.db
+        .query("productVariants")
+        .withIndex("by_product", (q) => q.eq("productId", product._id))
+        .collect();
+      const variant = variants.find(
+        (item) => item.colorName.toLowerCase() === move.color.toLowerCase(),
+      );
+      if (!variant) throw new Error("That colour is no longer available");
+      const onHand = stockForSize(variant.stockBySize, move.size);
+      if (onHand < move.units) {
+        throw new Error(`${product.name} in ${move.color}, size ${move.size}, is sold out`);
+      }
+      const next = stockMap(variant.stockBySize, product.sizes);
+      next[move.size] = onHand - move.units;
+      await ctx.db.patch(variant._id, { stockBySize: next });
+      held.push(move);
+    }
+
     let customerId;
     if (args.userId) {
       const existing = await ctx.db
@@ -100,6 +145,8 @@ export const place = mutation({
       affiliateId: args.affiliateId,
       affiliateCode: args.affiliateCode,
       campaign: args.campaign,
+      stockHeld: held.length > 0,
+      stockMoves: held,
       payerName: args.name,
       email: args.email,
       phone: args.phone,
@@ -258,9 +305,30 @@ export const setStatus = mutation({
     const allowed = ALLOWED_TRANSITIONS[order.status] ?? [];
     if (!allowed.includes(args.status)) throw new Error("That status change is not allowed");
     const now = Date.now();
+    if (args.status === "cancelled" && order.stockHeld && order.stockMoves) {
+      for (const move of order.stockMoves) {
+        const product = await ctx.db
+          .query("products")
+          .withIndex("by_slug", (q) => q.eq("slug", move.slug))
+          .unique();
+        if (!product) continue;
+        const variants = await ctx.db
+          .query("productVariants")
+          .withIndex("by_product", (q) => q.eq("productId", product._id))
+          .collect();
+        const variant = variants.find(
+          (item) => item.colorName.toLowerCase() === move.color.toLowerCase(),
+        );
+        if (!variant) continue;
+        const next = stockMap(variant.stockBySize, product.sizes);
+        next[move.size] = stockForSize(variant.stockBySize, move.size) + move.units;
+        await ctx.db.patch(variant._id, { stockBySize: next });
+      }
+    }
     await ctx.db.patch(order._id, {
       status: args.status as typeof order.status,
       ...(args.status === "paid" && !order.paidAt ? { paidAt: now } : {}),
+      ...(args.status === "cancelled" ? { stockHeld: false } : {}),
       updatedAt: now,
     });
   },

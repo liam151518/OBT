@@ -2,6 +2,7 @@ import { internalMutation, mutation, query, type QueryCtx } from "./_generated/s
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { assertStaffOrMachine, isRecognised } from "./lib/staff";
+import { stockMap } from "./lib/stock";
 
 const PRICES: Record<string, { price: number; cost: number; packEligible: boolean; summary: string }> = {
   "runner-cap": {
@@ -63,6 +64,7 @@ async function resolveProductDetails(ctx: QueryCtx, productId: Id<"products">, f
   );
 
   const validPhotos = resolvedPhotos.filter((p) => Boolean(p.url));
+  const resolvedSizes = sizes.length > 0 ? sizes.map((s) => s.label) : fallbackSizes;
 
   const resolvedVariants = variants.map((variant, idx) => {
     const extraPhotos = validPhotos.filter((p) => p.variantId === variant._id).map((p) => p.url);
@@ -75,15 +77,48 @@ async function resolveProductDetails(ctx: QueryCtx, productId: Id<"products">, f
       src: mergedImages[0] ?? variant.src,
       images: mergedImages,
       sortOrder: variant.sortOrder ?? idx,
+      stockBySize: stockMap(variant.stockBySize, resolvedSizes),
     };
   });
-
-  const resolvedSizes = sizes.length > 0 ? sizes.map((s) => s.label) : fallbackSizes;
 
   return {
     variants: resolvedVariants,
     sizes: resolvedSizes,
     photos: validPhotos,
+  };
+}
+
+function publishCatalog(details: {
+  variants: Array<{
+    id: string;
+    name: string;
+    colorId: string;
+    hex: string;
+    src: string;
+    images: string[];
+    sortOrder: number;
+    stockBySize: Record<string, number>;
+  }>;
+  sizes: string[];
+  photos: unknown;
+}) {
+  const founderSellable = Object.fromEntries(
+    details.sizes.map((size) => [
+      size,
+      details.variants.every((variant) => (variant.stockBySize[size] ?? 0) > 0),
+    ]),
+  );
+  return {
+    variants: details.variants.map(({ stockBySize, ...variant }) => ({
+      ...variant,
+      sellable: Object.fromEntries(
+        Object.entries(stockBySize).map(([size, qty]) => [
+          size,
+          { single: qty > 0, pack3: qty >= 3, pack5: qty >= 5 },
+        ]),
+      ),
+    })),
+    founderSellable,
   };
 }
 
@@ -141,9 +176,11 @@ export const listRange = query({
     const result = [];
     for (const product of live) {
       const details = await resolveProductDetails(ctx, product._id, product.sizes);
+      const published = publishCatalog(details);
       result.push({
         ...publicProduct(product, details.sizes),
-        variants: details.variants,
+        variants: published.variants,
+        founderSellable: published.founderSellable,
         photos: details.photos,
       });
     }
@@ -160,9 +197,11 @@ export const getBySlug = query({
       .unique();
     if (!product || (product.status ?? "live") !== "live" || !product.active) return null;
     const details = await resolveProductDetails(ctx, product._id, product.sizes);
+    const published = publishCatalog(details);
     return {
       ...publicProduct(product, details.sizes),
-      variants: details.variants,
+      variants: published.variants,
+      founderSellable: published.founderSellable,
       photos: details.photos,
     };
   },
@@ -364,6 +403,46 @@ export const saveVariant = mutation({
     });
     await ctx.db.patch(args.productId, { variantCount: siblings.length + 1, updatedAt: Date.now() });
     return id;
+  },
+});
+
+export const setVariantStock = mutation({
+  args: {
+    secret: v.string(),
+    variantId: v.id("productVariants"),
+    stockBySize: v.record(v.string(), v.number()),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const variant = await ctx.db.get(args.variantId);
+    if (!variant) throw new Error("Colour not found");
+    const next: Record<string, number> = {};
+    for (const [size, qty] of Object.entries(args.stockBySize)) {
+      const amount = Math.max(0, Math.round(qty));
+      if (!Number.isFinite(amount)) continue;
+      next[size] = amount;
+    }
+    await ctx.db.patch(variant._id, { stockBySize: next });
+  },
+});
+
+export const seedDefaultStock = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const variants = await ctx.db.query("productVariants").collect();
+    let updated = 0;
+    for (const variant of variants) {
+      const product = await ctx.db.get(variant.productId);
+      if (!product) continue;
+      const next = stockMap(variant.stockBySize, product.sizes);
+      const same =
+        product.sizes.every((size) => variant.stockBySize?.[size] === next[size]) &&
+        Object.keys(variant.stockBySize ?? {}).length === product.sizes.length;
+      if (same) continue;
+      await ctx.db.patch(variant._id, { stockBySize: next });
+      updated += 1;
+    }
+    return { updated };
   },
 });
 

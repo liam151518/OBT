@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 at `1461c18`: 1034 nodes, 2681 edges, 56 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 at `7e174c8`: 1045 nodes, 2713 edges, 47 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -114,7 +114,7 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 
 ## Catalog
 
-The live catalog is four unisex products in `src/data/products.ts`: Runner Cap (R450, cost R180), Solid Color T-Shirt (R550, cost R210, pack eligible, five colours including White), Washed Cotton (R650, cost R260, pack eligible), and Crew Socks (white, one size). The sock shelf is whatever is saved in The Desk. Socks can use the 3-Pack and 5-Pack. The Founder's Pack stays on the tees only. Costs stay off the storefront. Photos are white-ground. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. `Product Catalog.md` is that retired export. Shelf prices can be edited in `/admin/products`.
+The live catalog is four unisex products in `src/data/products.ts`: Runner Cap (R450, cost R180), Solid Color T-Shirt (R550, cost R210, pack eligible, five colours including White), Washed Cotton (R650, cost R260, pack eligible), and Crew Socks (white, one size). The sock shelf is whatever is saved in The Desk. Socks can use the 3-Pack and 5-Pack. The Founder's Pack stays on the tees only. Costs stay off the storefront. Photos are white-ground. Do not run `scripts/generate-product-data.ts`; that restores the old Tapstitch catalog. `Product Catalog.md` is that retired export. Shelf prices and stock are edited in `/admin/products`. Stock is kept per colour and size. Missing stock starts at 50. Shoppers see In stock or Sold out, never the count. An order holds the pieces until it is cancelled. A size at 0 cannot be ordered, and a pack cannot be ordered unless that many pieces remain.
 
 Pack rates are `PACK_TIERS` in `src/lib/order-summary.ts`, shared by the product page, the slide-over bag, `/cart`, and Stitch checkout. Single is full price. 3-Pack is 15% off. 5-Pack is 20% off. Both tees are pack eligible. The Founder's Pack is one of each color at the same 20% rate (Washed Cotton R2,600, Solid Color T-Shirt R2,200 now that White is the fifth colour). The order stores `founderPack` and the account receipt shows a numbered founder certificate. There is no dedicated women's product yet. `/shop/female` says the line is in development and saves the email with `contact.submit`.
 

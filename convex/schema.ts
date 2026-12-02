@@ -219,6 +219,17 @@ export default defineSchema({
       }),
     ),
     campaign: v.optional(v.any()),
+    stockHeld: v.optional(v.boolean()),
+    stockMoves: v.optional(
+      v.array(
+        v.object({
+          slug: v.string(),
+          color: v.string(),
+          size: v.string(),
+          units: v.number(),
+        }),
+      ),
+    ),
     paidAt: v.optional(v.number()),
     /** Total in cents. Sum charged to the buyer. */
     totalCents: v.number(),

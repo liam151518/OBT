@@ -138,6 +138,28 @@ export async function postBroadcastAction(formData: FormData) {
   revalidatePath("/account");
 }
 
+export async function saveStockAction(formData: FormData) {
+  const secret = await staffClient();
+  const variantId = String(formData.get("variantId") ?? "");
+  const slug = String(formData.get("slug") ?? "");
+  const productId = String(formData.get("productId") ?? "");
+  const sizes = String(formData.get("sizes") ?? "")
+    .split(",")
+    .map((size) => size.trim())
+    .filter(Boolean);
+  const stockBySize: Record<string, number> = {};
+  for (const size of sizes) {
+    const raw = Number(formData.get(`stock_${size}`));
+    stockBySize[size] = Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 50;
+  }
+  await fetchMutation(api.catalog.setVariantStock, {
+    secret,
+    variantId: variantId as Id<"productVariants">,
+    stockBySize,
+  });
+  revalidateStore(slug, productId);
+}
+
 export async function removeBroadcastAction(id: string) {
   const secret = await staffClient();
   await fetchMutation(api.desk.deleteBroadcast, {
