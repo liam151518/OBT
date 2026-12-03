@@ -5,7 +5,7 @@ Read this first in a new chat. It is the current map of the project. Brand voice
 **Repo:** https://github.com/liam151518/OBT.git (`main`, public)
 **Name:** One Body Temple (OBT)
 **Live site:** https://onebodytemple.co.za (`www` redirects here)
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ## What this is
 
@@ -42,7 +42,7 @@ graphify query "question"          # uses graphify-out/graph.json
 graphify update .                  # refresh the graph after code changes (no LLM)
 ```
 
-Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-02 at `7e174c8`: 1045 nodes, 2713 edges, 47 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
+Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). Rebuilt 2026-12-03 at `07d5692`: 1045 nodes, 2713 edges, 47 communities. This workspace's `.cursor/mcp.json` points the Graphify server at that file. If a chat is still attached to another repo's graph, pass `project_path` `/Volumes/Content SSD/obt-apparel`.
 
 ```bash
 ./scripts/refresh-graph.sh
@@ -63,7 +63,7 @@ Graphify for this repo is `graphify-out/graph.json` (code plus brand concepts). 
 | `/checkout`, `/checkout/return` | Standalone checkout and return. Sign-in required. SA address combobox, custom province select, Standard/Insured/Founder delivery cards, itemized invoice. |
 | `/account` | Standalone Member Sanctuary (`src/components/account/`). Desktop uses a fixed full-height non-scrolling left rail (`AccountNav`) with the OBT wordmark, sculpted dark Member Pass card (standing badge, store credit, rotation count), grouped Locker (`Orders`, `Credit`, `Reviews`, `Exchange · Soon`) and Ekklesia & Care (`Ekklesia`, `Support`, `Profile`) links, and embedded slide-over `BagDrawer`. Mobile uses a full-width sticky header, slide-over Member Pass drawer, and fixed 5-tab bottom dock. Right pane (`AccountWorkspace`) uses a `1320px` 12-column responsive layout with monochrome `AccountStatusBadge` and `AccountOrderTimeline`, live standing progress, 1-click reorder, Store Credit ledger (`creditLedgerForUser`), Ekklesia dispatches & verified community voices, split-pane Direct Support concierge, 1-tap editable star reviews, OBT Exchange circular resale preview, and SA street-autocomplete profile. |
 | `/sign-in`, `/sign-up` | Standalone auth header. Email and password, or Continue with Google. `/sso-callback` finishes the Google return. |
-| `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid and print slip, customers and loyalty, support SLA, reviews, pricing editor, affiliates, payouts, banners. Requires an admin email and a fresh authenticator code at `/admin/mfa`. Desk number fields (`DeskNumber`) keep what you type, including a cleared field, and commit the number when you leave the field. |
+| `/admin` | Staff operations desk ("The Desk"): 5-band overview, orders grid and print slip, customers and loyalty, support SLA, reviews, pricing and stock editor, affiliates, payouts, banners. Stock is per colour and size, default 50, and is not shown as a count on the storefront. Requires an admin email (`liamxandersantos@gmail.com` or `tristan9.vanniekerk@gmail.com`) and a fresh authenticator code at `/admin/mfa`. Desk number fields (`DeskNumber`) keep what you type, including a cleared field, and commit the number when you leave the field. |
 | `/affiliate` | Standalone `.portal` partner room: SHA-256 agreement signing, isolated bank vault, +10% store credit or EFT payout requests, commission ledger. |
 | `/design-preview` | Public deterministic QA harness (`RICH`, `EMPTY`, `OUT_OF_ORDER` desk fixtures, plus `?room=account&state=rich|empty&section=...` for the Member Sanctuary). Disallowed in robots. |
 
@@ -100,7 +100,7 @@ Convex production deployment: `qualified-anteater-360` (team `liam-37242`).
 - Production env for Vercel is in `.env.production.local` (gitignored): `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL`
 - Tables include the original catalog tables plus `customers`, `customerCredits`, `tickets`, `ticketMessages`, `reviews`, `broadcasts`, `banners`, `affiliates`, and `payouts`
 - Bag key: `localStorage` `obt.bag.v1`. Money math is `src/lib/order-summary.ts` (ZAR cents). Shelf prices are major rand. Recognised revenue is paid, packing, shipped, and delivered.
-- Staff calls use `CONVEX_SERVER_SECRET` on both Convex production and Vercel. `ADMIN_EMAILS` (`liamxandersantos@gmail.com`) and `DESK_MFA_SECRET` live on Vercel. Do not print those secrets.
+- Staff calls use `CONVEX_SERVER_SECRET` on both Convex production and Vercel. `ADMIN_EMAILS` (`liamxandersantos@gmail.com`, `tristan9.vanniekerk@gmail.com`) and `DESK_MFA_SECRET` live on Vercel. Tristan is a co-founder and can open The Desk after he signs in with that email and completes the authenticator step at `/admin/mfa`. Do not print those secrets.
 - Push functions: `npx convex deploy --yes`. Shelf prices: `npx convex run catalog:applyShelfPrices --prod`. Do not run `products:seed`
 
 ## Brand (short)

@@ -1,7 +1,7 @@
-# Graph Report - obt-apparel  (2026-12-02)
+# Graph Report - obt-apparel  (2026-12-03)
 
 ## Corpus Check
-- 179 files · ~121,457 words
+- 179 files · ~121,504 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 2, .css 2, .mdc 1)
 

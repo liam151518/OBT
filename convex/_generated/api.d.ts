@@ -16,6 +16,7 @@ import type * as contact from "../contact.js";
 import type * as desk from "../desk.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_staff from "../lib/staff.js";
+import type * as lib_stock from "../lib/stock.js";
 import type * as orders from "../orders.js";
 import type * as products from "../products.js";
 
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   desk: typeof desk;
   "lib/auth": typeof lib_auth;
   "lib/staff": typeof lib_staff;
+  "lib/stock": typeof lib_stock;
   orders: typeof orders;
   products: typeof products;
 }>;
