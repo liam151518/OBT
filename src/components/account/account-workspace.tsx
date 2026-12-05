@@ -4,6 +4,7 @@ import { CreditRoom } from "@/components/account/credit-room";
 import { EkklesiaRoom } from "@/components/account/ekklesia-room";
 import { ExchangeRoom } from "@/components/account/exchange-room";
 import { OrdersRoom } from "@/components/account/orders-room";
+import { PartnerRoom } from "@/components/account/partner-room";
 import { ProfileRoom } from "@/components/account/profile-room";
 import { ReviewsRoom } from "@/components/account/reviews-room";
 import { SupportRoom } from "@/components/account/support-room";
@@ -13,6 +14,7 @@ import type {
   AccountCreditWallet,
   AccountNavCounts,
   AccountOrder,
+  AccountPartnerMetrics,
   AccountProfileData,
   AccountReviewPick,
   AccountSection,
@@ -34,6 +36,7 @@ export function AccountWorkspace({
   orderOptions,
   initialOrderId,
   initialTopic,
+  partner,
   previewMode = false,
   baseHref = "/account",
   extraQuery = "",
@@ -57,6 +60,7 @@ export function AccountWorkspace({
   orderOptions: { value: string; label: string }[];
   initialOrderId?: string;
   initialTopic?: string;
+  partner?: AccountPartnerMetrics | null;
   previewMode?: boolean;
   baseHref?: string;
   extraQuery?: string;
@@ -70,6 +74,11 @@ export function AccountWorkspace({
   switch (section) {
     case "credit":
       return <CreditRoom wallet={wallet} />;
+
+    case "partner":
+      // Only reachable for a customer linked to an affiliate; the page passes
+      // null otherwise and the nav item is hidden.
+      return partner ? <PartnerRoom metrics={partner} /> : null;
 
     case "ekklesia":
       return (

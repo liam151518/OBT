@@ -11,6 +11,7 @@ import {
   type AccountCreditWallet,
   type AccountNavCounts,
   type AccountOrder,
+  type AccountPartnerMetrics,
   type AccountProfileData,
   type AccountReviewPick,
   type AccountTicket,
@@ -32,7 +33,10 @@ export default async function AccountHome({
 }) {
   const { userId } = await auth();
   const query = await searchParams;
-  const section = parseAccountSection(query.section);
+  const requested = parseAccountSection(query.section);
+  // Resolved after the data load below: a customer who is not linked to an
+  // affiliate has no Partner room, so the URL falls back to Orders.
+  let section = requested;
 
   if (!userId) {
     return (
@@ -61,6 +65,7 @@ export default async function AccountHome({
     user,
     catalog,
     walletData,
+    partnerMetrics,
   ] = await Promise.all([
     fetchQuery(api.checkout.listForUser, { userId }).catch(() => []),
     fetchQuery(api.desk.listBroadcasts, {}).catch(() => []),
@@ -78,7 +83,10 @@ export default async function AccountHome({
         entries: [],
       } satisfies AccountCreditWallet;
     }),
+    fetchQuery(api.desk.partnerMetricsForUser, { userId }).catch(() => null),
   ]);
+
+  if (requested === "partner" && !partnerMetrics) section = "orders";
 
   const publishedPerSlug = await Promise.all(
     catalog.map(async (prod) => {
@@ -365,8 +373,8 @@ export default async function AccountHome({
         orderOptions={orderOptions}
         initialOrderId={query.orderId ?? ""}
         initialTopic={query.topic ?? ""}
-        onSaveProfile={saveProfile}
-        onToggleNewsletter={toggleNewsletter}
+        partner={partnerMetrics as AccountPartnerMetrics | null}
+        onSaveProfile={saveProfile}        onToggleNewsletter={toggleNewsletter}
         onCreateTicket={sendMessage}
         onReplyTicket={replyThread}
         onSubmitReview={sendReview}

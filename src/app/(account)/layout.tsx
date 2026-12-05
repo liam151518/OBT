@@ -18,6 +18,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
   let name = "";
   let email = "";
   let imageUrl: string | undefined;
+  let partner = false;
   let counts: AccountNavCounts = {
     totalOrders: 0,
     activeOrders: 0,
@@ -29,17 +30,20 @@ export default async function AccountLayout({ children }: { children: React.Reac
   };
 
   if (userId) {
-    const [user, amount, admin, orders, tickets, myReviews, broadcasts] = await Promise.all([
-      currentUser(),
-      fetchQuery(api.checkout.creditForUser, { userId }).catch(() => 0),
-      isAdmin(),
-      fetchQuery(api.checkout.listForUser, { userId }).catch(() => []),
-      fetchQuery(api.desk.listMyTickets, { userId }).catch(() => []),
-      fetchQuery(api.desk.listMyReviews, { userId }).catch(() => []),
-      fetchQuery(api.desk.listBroadcasts, {}).catch(() => []),
-    ]);
+    const [user, amount, admin, orders, tickets, myReviews, broadcasts, partnerRow] =
+      await Promise.all([
+        currentUser(),
+        fetchQuery(api.checkout.creditForUser, { userId }).catch(() => 0),
+        isAdmin(),
+        fetchQuery(api.checkout.listForUser, { userId }).catch(() => []),
+        fetchQuery(api.desk.listMyTickets, { userId }).catch(() => []),
+        fetchQuery(api.desk.listMyReviews, { userId }).catch(() => []),
+        fetchQuery(api.desk.listBroadcasts, {}).catch(() => []),
+        fetchQuery(api.desk.partnerMetricsForUser, { userId }).catch(() => null),
+      ]);
     credit = amount;
     staff = admin;
+    partner = Boolean(partnerRow);
     name = user?.fullName || user?.firstName || "";
     email = user?.primaryEmailAddress?.emailAddress ?? "";
     imageUrl = user?.imageUrl;
@@ -96,6 +100,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       imageUrl={imageUrl}
       creditCents={credit}
       isStaff={staff}
+      isPartner={partner}
       counts={counts}
     >
       {children}

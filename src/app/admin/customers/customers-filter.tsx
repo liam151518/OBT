@@ -9,27 +9,37 @@ export function CustomersFilterBar({
   newsletter,
   campaign,
   sort,
+  partner,
   campaigns,
 }: {
   q: string;
   newsletter: string;
   campaign: string;
   sort: string;
+  partner: string;
   campaigns: string[];
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(q);
 
-  const push = (next: { q?: string; newsletter?: string; campaign?: string; sort?: string }) => {
+  const push = (next: {
+    q?: string;
+    newsletter?: string;
+    campaign?: string;
+    sort?: string;
+    partner?: string;
+  }) => {
     const params = new URLSearchParams();
     const nq = next.q !== undefined ? next.q : search;
     const nn = next.newsletter !== undefined ? next.newsletter : newsletter;
     const nc = next.campaign !== undefined ? next.campaign : campaign;
     const ns = next.sort !== undefined ? next.sort : sort;
+    const np = next.partner !== undefined ? next.partner : partner;
     if (nq.trim()) params.set("q", nq.trim());
     if (nn && nn !== "all") params.set("newsletter", nn);
     if (nc && nc !== "all") params.set("campaign", nc);
     if (ns && ns !== "recent") params.set("sort", ns);
+    if (np && np !== "all") params.set("partner", np);
     const qs = params.toString();
     router.push(qs ? `/admin/customers?${qs}` : "/admin/customers");
   };
@@ -40,7 +50,7 @@ export function CustomersFilterBar({
         e.preventDefault();
         push({ q: search });
       }}
-      className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_170px_170px_170px]"
+      className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.4fr_160px_160px_160px_170px]"
     >
       <div className="flex h-9 items-center rounded-[8px] border border-[#E4E4E0] bg-white px-3 focus-within:border-[#C2410C] focus-within:ring-2 focus-within:ring-[#C2410C]/20">
         <input
@@ -85,11 +95,23 @@ export function CustomersFilterBar({
       />
 
       <SelectMenu
+        ariaLabel="Partner filter"
+        value={partner}
+        onChange={(val) => push({ partner: val })}
+        options={[
+          { value: "all", label: "All customers" },
+          { value: "linked", label: "Partners" },
+          { value: "unlinked", label: "Not a partner" },
+        ]}
+      />
+
+      <SelectMenu
         ariaLabel="Sort customers"
         value={sort}
         onChange={(val) => push({ sort: val })}
         options={[
-          { value: "recent", label: "Last paid" },
+          { value: "recent", label: "Last activity" },
+          { value: "newest", label: "Newest sign-up" },
           { value: "spend_desc", label: "Highest spend" },
           { value: "orders_desc", label: "Most orders" },
         ]}

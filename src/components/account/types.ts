@@ -5,7 +5,8 @@ export type AccountSection =
   | "support"
   | "reviews"
   | "exchange"
-  | "profile";
+  | "profile"
+  | "partner";
 
 export function parseAccountSection(raw?: string | null): AccountSection {
   if (!raw) return "orders";
@@ -13,6 +14,7 @@ export function parseAccountSection(raw?: string | null): AccountSection {
   if (raw === "messages" || raw === "support") return "support";
   if (raw === "wallet" || raw === "credit") return "credit";
   if (raw === "resell" || raw === "resale" || raw === "exchange") return "exchange";
+  if (raw === "affiliate" || raw === "partner") return "partner";
   if (raw === "reviews" || raw === "profile" || raw === "orders") return raw;
   return "orders";
 }
@@ -56,6 +58,44 @@ export const SECTION_META: Record<
     headline: "Profile & Delivery",
     subtitle: "Personal details, saved South African courier address, and preferences.",
   },
+  partner: {
+    label: "Partner",
+    headline: "Partner Dashboard",
+    subtitle: "Your code, referred visits, attributed orders, and commission earned.",
+  },
+};
+
+export type AccountPartnerMetrics = {
+  affiliate: {
+    _id: string;
+    name: string;
+    code: string;
+    status: string;
+    discountPercent: number;
+    commissionPercent: number;
+    createdAt: number;
+  };
+  agreementSigned: boolean;
+  balanceCents: number;
+  availableToRequestCents: number;
+  pendingPayoutCents: number;
+  lifetimeEarnedCents: number;
+  paidOrders: number;
+  waitingOrders: number;
+  attributedRevenueCents: number;
+  commissionCents: number;
+  referredVisits: number;
+  byDay: { day: string; cents: number; previousCents: number; orders: number }[];
+  topProducts: { slug: string; name: string; units: number; cents: number }[];
+  funnel: { key: string; label: string; raw: number; ordered: number }[];
+  recentOrders: {
+    _id: string;
+    reference: string | null;
+    cents: number;
+    commissionCents: number;
+    createdAt: number;
+    units: number;
+  }[];
 };
 
 export type AccountNavCounts = {

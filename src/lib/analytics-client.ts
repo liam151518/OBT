@@ -3,6 +3,7 @@
 import posthog from "posthog-js";
 
 const CAMPAIGN_KEY = "obt.campaign.v1";
+const VISIT_KEY = "obt.affiliate.visit";
 
 export type CapturedCampaign = {
   source: string;
@@ -24,6 +25,7 @@ export function captureLandingCampaign() {
   try {
     const url = new URL(window.location.href);
     const refCode = url.searchParams.get("ref") || url.searchParams.get("code");
+    if (refCode) recordAffiliateVisit(refCode, url.pathname);
     if (refCode && !window.sessionStorage.getItem("obt.promo")) {
       fetch(`/api/codes?code=${encodeURIComponent(refCode)}`)
         .then((r) => r.json())
@@ -64,6 +66,33 @@ export function captureLandingCampaign() {
       path: url.pathname,
     };
     window.sessionStorage.setItem(CAMPAIGN_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+/**
+ * Counts one referred landing per code per browser session so the partner
+ * dashboard has a visit number. The id is random and session-scoped, never
+ * the Clerk user id, so a shopper cannot be identified from it.
+ */
+function recordAffiliateVisit(code: string, path: string) {
+  try {
+    const normalised = code.trim().toUpperCase();
+    if (!normalised) return;
+    let id = window.sessionStorage.getItem("obt.visitor");
+    if (!id) {
+      id = crypto.randomUUID();
+      window.sessionStorage.setItem("obt.visitor", id);
+    }
+    const key = `${VISIT_KEY}:${normalised}`;
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+    void fetch("/api/affiliate-visit", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: normalised, path, distinctId: id }),
+    }).catch(() => null);
   } catch {
     // ignore storage restrictions
   }

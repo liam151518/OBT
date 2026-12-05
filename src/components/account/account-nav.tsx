@@ -30,12 +30,18 @@ const LOCKER_SECTIONS: {
 const COMMUNITY_SECTIONS: {
   id: AccountSection;
   label: string;
-  icon: "box" | "wallet" | "note" | "chat" | "star" | "swap" | "user";
+  icon: "box" | "wallet" | "note" | "chat" | "star" | "swap" | "user" | "handshake";
 }[] = [
   { id: "ekklesia", label: "Ekklesia", icon: "note" },
   { id: "support", label: "Support", icon: "chat" },
   { id: "profile", label: "Profile", icon: "user" },
 ];
+
+const PARTNER_SECTIONS: {
+  id: AccountSection;
+  label: string;
+  icon: "box" | "wallet" | "note" | "chat" | "star" | "swap" | "user" | "handshake";
+}[] = [{ id: "partner", label: "Partner", icon: "handshake" }];
 
 const RAIL_SECTIONS = [...LOCKER_SECTIONS, ...COMMUNITY_SECTIONS];
 
@@ -102,6 +108,14 @@ export function SectionIcon({
         <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.55">
           <circle cx="8" cy="5.2" r="2.5" />
           <path d="M3 13.4c0-2.4 2.2-4.1 5-4.1s5 1.7 5 4.1" strokeLinecap="round" />
+        </svg>
+      );
+    case "handshake":
+      return (
+        <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.55">
+          <path d="M2 6.2 5 4l3 2.4L11 4l3 2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M5 8.6 7.4 11a1 1 0 0 0 1.4 0L11 8.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M2 6.2v3.2L4.4 12M14 6.2v3.2L11.6 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
   }
@@ -287,6 +301,7 @@ function ShellInner({
   extraQuery = "",
   previewMode = false,
   forcedSection,
+  isPartner = false,
   children,
 }: {
   name: string;
@@ -299,6 +314,7 @@ function ShellInner({
   extraQuery?: string;
   previewMode?: boolean;
   forcedSection?: AccountSection;
+  isPartner?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -427,6 +443,32 @@ function ShellInner({
               );
             })}
           </div>
+
+          {isPartner ? (
+            <div className="space-y-1">
+              <p className="px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45">
+                Partner
+              </p>
+              {PARTNER_SECTIONS.map((sec) => {
+                const active = current === sec.id;
+                return (
+                  <Link
+                    key={sec.id}
+                    href={buildSectionHref(baseHref, sec.id, extraQuery)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex h-[38px] items-center justify-between rounded-xl px-3 text-[13px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${railItemStyle(
+                      active,
+                    )}`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <SectionIcon kind={sec.icon} />
+                      <span>{sec.label}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
         </nav>
 
         <div className="mt-auto space-y-2.5 px-4 pb-4 pt-3">
@@ -647,7 +689,7 @@ function ShellInner({
             />
 
             <div className="mt-4 flex flex-col gap-1">
-              {RAIL_SECTIONS.map((sec) => {
+              {[...RAIL_SECTIONS, ...(isPartner ? PARTNER_SECTIONS : [])].map((sec) => {
                 const active = current === sec.id;
                 return (
                   <Link
@@ -723,6 +765,7 @@ export function AccountNav(props: {
   extraQuery?: string;
   previewMode?: boolean;
   forcedSection?: AccountSection;
+  isPartner?: boolean;
   children: React.ReactNode;
 }) {
   return (
