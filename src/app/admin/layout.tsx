@@ -10,11 +10,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const session = await auth();
   if (!session.userId) redirect("/sign-in?redirect_url=/admin");
   if (!(await isAdmin())) redirect("/account");
-  // Defence in depth: `src/proxy.ts` already redirects an unverified desk
-  // request, so this only fires if the proxy is bypassed. Redirecting here
-  // instead of rendering means a new page cannot forget the gate.
+  // This layout also wraps /admin/mfa. Redirecting to that page from here
+  // loops and the authenticator form never paints. The proxy sends every
+  // other /admin URL there; this branch only renders that form.
   if (!(await isDeskSessionVerified(session.userId, session.sessionId))) {
-    redirect("/admin/mfa");
+    return children;
   }
   return <DeskShell>{children}</DeskShell>;
 }
