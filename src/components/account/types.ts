@@ -76,6 +76,38 @@ export type AccountPartnerMetrics = {
     createdAt: number;
   };
   agreementSigned: boolean;
+  agreement: {
+    version: string;
+    signedName: string;
+    signedAt: number;
+    documentHash: string;
+  } | null;
+  bankSummary: {
+    accountName: string;
+    bankName: string;
+    maskedAccount: string;
+    branchCode: string;
+    updatedAt: number;
+  } | null;
+  payouts: {
+    _id: string;
+    amountCents: number;
+    bonusCents: number | null;
+    method: "store_credit" | "bank";
+    status: "requested" | "paid" | "rejected";
+    reason: string | null;
+    createdAt: number;
+    updatedAt: number;
+    proofUrl: string | null;
+  }[];
+  ledger: {
+    _id: string;
+    type: "earned" | "granted" | "spent" | "adjusted";
+    amountCents: number;
+    balanceCents: number;
+    note: string | null;
+    createdAt: number;
+  }[];
   balanceCents: number;
   availableToRequestCents: number;
   pendingPayoutCents: number;

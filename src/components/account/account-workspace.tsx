@@ -46,6 +46,9 @@ export function AccountWorkspace({
   onReplyTicket,
   onSubmitReview,
   onJoinExchangeWaitlist,
+  onSignPartnerAgreement,
+  onSavePartnerBank,
+  onRequestPartnerPayout,
 }: {
   section: AccountSection;
   orders: AccountOrder[];
@@ -70,6 +73,9 @@ export function AccountWorkspace({
   onReplyTicket?: (ticketId: string, formData: FormData) => Promise<void>;
   onSubmitReview?: (formData: FormData) => Promise<void>;
   onJoinExchangeWaitlist?: (formData: FormData) => Promise<void>;
+  onSignPartnerAgreement?: (formData: FormData) => Promise<void>;
+  onSavePartnerBank?: (formData: FormData) => Promise<void>;
+  onRequestPartnerPayout?: (amountRands: number, method: "store_credit" | "bank") => Promise<void>;
 }) {
   switch (section) {
     case "credit":
@@ -78,7 +84,14 @@ export function AccountWorkspace({
     case "partner":
       // Only reachable for a customer linked to an affiliate; the page passes
       // null otherwise and the nav item is hidden.
-      return partner ? <PartnerRoom metrics={partner} /> : null;
+      return partner ? (
+        <PartnerRoom
+          metrics={partner}
+          onSignAgreement={onSignPartnerAgreement}
+          onSaveBank={onSavePartnerBank}
+          onRequestPayout={onRequestPartnerPayout}
+        />
+      ) : null;
 
     case "ekklesia":
       return (

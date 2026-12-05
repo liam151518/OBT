@@ -1,5 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { fetchMutation, fetchQuery } from "convex/nextjs";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -18,6 +19,7 @@ import {
 } from "@/components/account/types";
 import { getAllProducts } from "@/data/products";
 import { formatCents } from "@/lib/format";
+import { AGREEMENT_HASH, AGREEMENT_VERSION } from "@/lib/partner-agreement";
 import { withLivePrices } from "@/lib/live-catalog";
 import { loyaltyWord } from "@/lib/loyalty";
 
@@ -83,7 +85,7 @@ export default async function AccountHome({
         entries: [],
       } satisfies AccountCreditWallet;
     }),
-    fetchQuery(api.desk.partnerMetricsForUser, { userId }).catch(() => null),
+    fetchQuery(api.desk.partnerPortalForUser, { userId }).catch(() => null),
   ]);
 
   if (requested === "partner" && !partnerMetrics) section = "orders";
@@ -349,6 +351,53 @@ export default async function AccountHome({
     });
   }
 
+  // Partner actions. The mutations resolve the affiliate from the signed-in
+  // userId, so nothing here can act on another partner's profile.
+  async function signPartnerAgreement(formData: FormData) {
+    "use server";
+    const session = await auth();
+    if (!session.userId) return;
+    const hdrs = await headers();
+    const ip =
+      hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      hdrs.get("x-real-ip") ||
+      "0.0.0.0";
+    await fetchMutation(api.desk.signAffiliateAgreement, {
+      userId: session.userId,
+      signedName: String(formData.get("signedName") ?? ""),
+      documentHash: AGREEMENT_HASH,
+      version: AGREEMENT_VERSION,
+      ip,
+    });
+    revalidatePath("/account");
+  }
+
+  async function savePartnerBank(formData: FormData) {
+    "use server";
+    const session = await auth();
+    if (!session.userId) return;
+    await fetchMutation(api.desk.saveAffiliateBankDetails, {
+      userId: session.userId,
+      accountName: String(formData.get("accountName") ?? ""),
+      bankName: String(formData.get("bankName") ?? ""),
+      accountNumber: String(formData.get("accountNumber") ?? ""),
+      branchCode: String(formData.get("branchCode") ?? ""),
+    });
+    revalidatePath("/account");
+  }
+
+  async function requestPartnerPayout(amountRands: number, method: "store_credit" | "bank") {
+    "use server";
+    const session = await auth();
+    if (!session.userId) throw new Error("Not signed in");
+    await fetchMutation(api.desk.requestAffiliatePayout, {
+      userId: session.userId,
+      amountCents: Math.round(amountRands * 100),
+      method,
+    });
+    revalidatePath("/account");
+  }
+
   const orderOptions = [
     { value: "", label: "General inquiry (no specific order)" },
     ...orders.map((o) => ({
@@ -374,6 +423,9 @@ export default async function AccountHome({
         initialOrderId={query.orderId ?? ""}
         initialTopic={query.topic ?? ""}
         partner={partnerMetrics as AccountPartnerMetrics | null}
+        onSignPartnerAgreement={signPartnerAgreement}
+        onSavePartnerBank={savePartnerBank}
+        onRequestPartnerPayout={requestPartnerPayout}
         onSaveProfile={saveProfile}        onToggleNewsletter={toggleNewsletter}
         onCreateTicket={sendMessage}
         onReplyTicket={replyThread}

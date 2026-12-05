@@ -1,6 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { assertStaffOrMachine, isRecognised } from "./lib/staff";
+import { assertStaffOrMachine, isRecognised, requirePartner } from "./lib/staff";
 
 const secret = { secret: v.string() };
 
@@ -66,7 +66,11 @@ export const listCustomers = query({
   },
 });
 
-export const partnerMetricsForUser = query({
+/**
+ * Everything the account Partner room needs: metrics plus the agreement,
+ * masked bank summary, payout history, and commission ledger.
+ */
+export const partnerPortalForUser = query({
   args: { userId: v.string() },
   handler: async (ctx, args) => {
     const customer = await ctx.db
@@ -80,7 +84,7 @@ export const partnerMetricsForUser = query({
     const affiliate = affiliates.find((item) => item.email.trim().toLowerCase() === email);
     if (!affiliate) return null;
 
-    const [agreements, attributions, orders, lines, ledger, payouts, events] = await Promise.all([
+    const [agreements, attributions, orders, lines, ledger, payouts, events, banks] = await Promise.all([
       ctx.db
         .query("affiliateAgreements")
         .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
@@ -94,6 +98,10 @@ export const partnerMetricsForUser = query({
         .collect(),
       ctx.db.query("payouts").collect(),
       ctx.db.query("events").collect(),
+      ctx.db
+        .query("affiliateBankDetails")
+        .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+        .collect(),
     ]);
 
     const orderMap = new Map(orders.map((order) => [order._id, order]));
@@ -222,6 +230,49 @@ export const partnerMetricsForUser = query({
         createdAt: affiliate.createdAt,
       },
       agreementSigned: agreements.length > 0,
+      agreement: agreements.length > 0
+        ? {
+            version: agreements[0].version,
+            signedName: agreements[0].signedName,
+            signedAt: agreements[0].signedAt,
+            documentHash: agreements[0].documentHash,
+          }
+        : null,
+      // Raw account digits never leave this query.
+      bankSummary: banks[0]
+        ? {
+            accountName: banks[0].accountName,
+            bankName: banks[0].bankName,
+            maskedAccount: `•••• ${banks[0].accountNumber.slice(-4)}`,
+            branchCode: banks[0].branchCode,
+            updatedAt: banks[0].updatedAt,
+          }
+        : null,
+      payouts: await Promise.all(
+        myPayouts
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map(async (item) => ({
+            _id: String(item._id),
+            amountCents: item.amountCents,
+            bonusCents: item.bonusCents ?? null,
+            method: item.method,
+            status: item.status,
+            reason: item.reason ?? null,
+            createdAt: item.createdAt,
+            updatedAt: item.updatedAt,
+            proofUrl: item.proofStorageId
+              ? await ctx.storage.getUrl(item.proofStorageId)
+              : (item.proofPath ?? null),
+          })),
+      ),
+      ledger: ledger.map((entry) => ({
+        _id: String(entry._id),
+        type: entry.type,
+        amountCents: entry.amountCents,
+        balanceCents: entry.balanceCents,
+        note: entry.note ?? null,
+        createdAt: entry.createdAt,
+      })),
       balanceCents,
       availableToRequestCents: Math.max(0, balanceCents - pendingPayoutCents),
       pendingPayoutCents,
@@ -1426,17 +1477,14 @@ export const partnerByEmail = query({
 
 export const signAffiliateAgreement = mutation({
   args: {
-    email: v.string(),
+    userId: v.string(),
     signedName: v.string(),
     documentHash: v.string(),
     version: v.string(),
     ip: v.string(),
   },
   handler: async (ctx, args) => {
-    const normalized = args.email.trim().toLowerCase();
-    const all = await ctx.db.query("affiliates").collect();
-    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
-    if (!affiliate) throw new Error("Partner profile not found");
+    const affiliate = await requirePartner(ctx, args.userId);
     if (args.signedName.trim().length < 2) throw new Error("Enter your full legal name");
     return await ctx.db.insert("affiliateAgreements", {
       affiliateId: affiliate._id,
@@ -1451,17 +1499,14 @@ export const signAffiliateAgreement = mutation({
 
 export const saveAffiliateBankDetails = mutation({
   args: {
-    email: v.string(),
+    userId: v.string(),
     accountName: v.string(),
     bankName: v.string(),
     accountNumber: v.string(),
     branchCode: v.string(),
   },
   handler: async (ctx, args) => {
-    const normalized = args.email.trim().toLowerCase();
-    const all = await ctx.db.query("affiliates").collect();
-    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
-    if (!affiliate) throw new Error("Partner profile not found");
+    const affiliate = await requirePartner(ctx, args.userId);
     const existing = await ctx.db
       .query("affiliateBankDetails")
       .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
@@ -1484,15 +1529,12 @@ export const saveAffiliateBankDetails = mutation({
 
 export const requestAffiliatePayout = mutation({
   args: {
-    email: v.string(),
+    userId: v.string(),
     amountCents: v.number(),
     method: v.union(v.literal("store_credit"), v.literal("bank")),
   },
   handler: async (ctx, args) => {
-    const normalized = args.email.trim().toLowerCase();
-    const all = await ctx.db.query("affiliates").collect();
-    const affiliate = all.find((a) => a.email.toLowerCase() === normalized);
-    if (!affiliate) throw new Error("Partner profile not found");
+    const affiliate = await requirePartner(ctx, args.userId);
     if (args.amountCents < 5_000) throw new Error("Minimum payout request is R50");
 
     const agreements = await ctx.db

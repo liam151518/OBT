@@ -39,7 +39,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
         fetchQuery(api.desk.listMyTickets, { userId }).catch(() => []),
         fetchQuery(api.desk.listMyReviews, { userId }).catch(() => []),
         fetchQuery(api.desk.listBroadcasts, {}).catch(() => []),
-        fetchQuery(api.desk.partnerMetricsForUser, { userId }).catch(() => null),
+        fetchQuery(api.desk.partnerPortalForUser, { userId }).catch(() => null),
       ]);
     credit = amount;
     staff = admin;
