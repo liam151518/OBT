@@ -11,12 +11,13 @@ export const dynamic = "force-dynamic";
 export default async function SupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; partner?: string }>;
 }) {
   const secret = await staffClient();
   const sp = await searchParams;
   const statusFilter = sp.status ?? "all";
   const q = (sp.q ?? "").trim().toLowerCase();
+  const partnerOnly = sp.partner === "1";
 
   const tickets = await fetchQuery(api.desk.listTickets, { secret });
   const waitingOnUs = tickets.filter((t) => t.status === "open").length;
@@ -26,12 +27,14 @@ export default async function SupportPage({
     open: tickets.filter((t) => t.status === "open").length,
     waiting: tickets.filter((t) => t.status === "waiting").length,
     closed: tickets.filter((t) => t.status === "closed").length,
+    partner: tickets.filter((t) => Boolean(t.affiliateCode)).length,
   };
 
   const filtered = tickets.filter((t) => {
+    if (partnerOnly && !t.affiliateCode) return false;
     if (statusFilter !== "all" && t.status !== statusFilter) return false;
     if (q) {
-      const hay = `${t.subject} ${t.customerName} ${t.customerEmail} ${t.orderReference ?? ""}`.toLowerCase();
+      const hay = `${t.subject} ${t.customerName} ${t.customerEmail} ${t.orderReference ?? ""} ${t.affiliateCode ?? ""} ${t.partnerName ?? ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -56,18 +59,20 @@ export default async function SupportPage({
         </div>
 
         <Segmented
-          value={statusFilter}
+          value={partnerOnly ? "partner" : statusFilter}
           options={[
             { value: "all", label: "All", count: counts.all, href: "/admin/support" },
             { value: "open", label: "Open", count: counts.open, href: "/admin/support?status=open" },
             { value: "waiting", label: "Waiting", count: counts.waiting, href: "/admin/support?status=waiting" },
             { value: "closed", label: "Closed", count: counts.closed, href: "/admin/support?status=closed" },
+            { value: "partner", label: "Partners", count: counts.partner, href: "/admin/support?partner=1" },
           ]}
         />
       </header>
 
       <form action="/admin/support" method="GET" className="max-w-md">
         {statusFilter !== "all" ? <input type="hidden" name="status" value={statusFilter} /> : null}
+        {partnerOnly ? <input type="hidden" name="partner" value="1" /> : null}
         <input
           name="q"
           defaultValue={sp.q ?? ""}
@@ -95,6 +100,12 @@ export default async function SupportPage({
                     {ticket.orderReference ? (
                       <span className="tabular rounded-[5px] bg-[#F4F4F1] px-2 py-0.5 text-[11px] font-medium text-[#161616]">
                         {ticket.orderReference}
+                      </span>
+                    ) : null}
+                    {ticket.affiliateCode ? (
+                      <span className="rounded-[5px] bg-[#FFF7ED] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#9A3412] ring-1 ring-inset ring-[#FED7AA]">
+                        {ticket.affiliateCode}
+                        {ticket.partnerName ? ` · ${ticket.partnerName}` : ""}
                       </span>
                     ) : null}
                     {ticket.autoAnswered && !ticket.firstResponseAt ? (

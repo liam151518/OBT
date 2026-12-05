@@ -4,11 +4,13 @@ import { useState } from "react";
 import type { AccountPartnerMetrics } from "@/components/account/types";
 import { formatDateTime } from "@/lib/format";
 import {
+  AGREEMENT_CLAUSES,
   AGREEMENT_HASH,
-  AGREEMENT_TEXT,
+  AGREEMENT_TITLE,
   AGREEMENT_VERSION,
   CONSENT_CLAUSES,
   HOW_IT_WORKS,
+  LEGAL_REVIEW_NOTICE,
 } from "@/lib/partner-agreement";
 
 const STEPS = [
@@ -321,9 +323,31 @@ export function PartnerOnboarding({
               className="space-y-4 p-5"
               action={(formData) => run("sign", () => onSignAgreement(formData), "bank")}
             >
-              <p className="rounded-xl bg-[#F8F7F4] p-4 text-xs leading-6 text-ink/75">
-                {AGREEMENT_TEXT}
+              <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-[11.5px] leading-5 text-[#92400E]">
+                {LEGAL_REVIEW_NOTICE}
               </p>
+
+              <div className="max-h-[420px] overflow-y-auto rounded-xl border border-black/[0.08] bg-[#F8F7F4] p-4">
+                <p className="font-serif text-sm tracking-tight text-ink">
+                  {AGREEMENT_TITLE} {AGREEMENT_VERSION}
+                </p>
+                <div className="mt-3 space-y-4">
+                  {AGREEMENT_CLAUSES.map((clause) => (
+                    <div key={clause.number}>
+                      <h3 className="text-xs font-semibold text-ink">
+                        {clause.number}. {clause.heading}
+                      </h3>
+                      <div className="mt-1 space-y-1.5">
+                        {clause.body.map((line, index) => (
+                          <p key={index} className="text-[11.5px] leading-5 text-ink/70">
+                            {line}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <p className="break-all font-mono text-[10.5px] text-ink/45">SHA-256: {AGREEMENT_HASH}</p>
 
               <fieldset className="space-y-2">

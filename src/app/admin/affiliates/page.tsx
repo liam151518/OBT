@@ -1,4 +1,5 @@
 import { fetchMutation, fetchQuery } from "convex/nextjs";
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -76,12 +77,23 @@ export default async function AffiliatesPage() {
               <Card key={aff._id}>
                 <CardHeader>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <CardTitle>{aff.name}</CardTitle>
+                    <Link
+                      href={`/admin/affiliates/${aff._id}`}
+                      className="text-[14px] font-semibold leading-5 tracking-[-0.01em] text-[#161616] underline-offset-4 hover:underline"
+                    >
+                      {aff.name}
+                    </Link>
                     <span className="rounded-[6px] bg-[#F4F4F1] px-2 py-0.5 font-mono text-[12px] font-semibold text-[#161616]">
                       {aff.code}
                     </span>
                     <CopyButton text={aff.code} label="Copy code" />
                     <StatusPill status={aff.status} />
+                    {aff.openTicketCount > 0 ? (
+                      <StatusPill
+                        status="open"
+                        label={`${aff.openTicketCount} open ${aff.openTicketCount === 1 ? "thread" : "threads"}`}
+                      />
+                    ) : null}
                   </div>
                   <AffiliateCardActions
                     id={String(aff._id)}
@@ -135,6 +147,12 @@ export default async function AffiliatesPage() {
                   <span>
                     {aff.bankDetailsOnFile ? "Bank details on file (isolated)" : "No bank details on file"}
                   </span>
+                  <Link
+                    href={`/admin/affiliates/${aff._id}`}
+                    className="font-medium text-[#161616] underline underline-offset-4"
+                  >
+                    Open partner
+                  </Link>
                 </CardFooter>
               </Card>
             ))

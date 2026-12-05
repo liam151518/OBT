@@ -754,14 +754,18 @@ export const listTickets = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const [tickets, customers, orders, messages] = await Promise.all([
+    const [tickets, customers, orders, messages, affiliates] = await Promise.all([
       ctx.db.query("tickets").collect(),
       ctx.db.query("customers").collect(),
       ctx.db.query("orders").collect(),
       ctx.db.query("ticketMessages").collect(),
+      ctx.db.query("affiliates").collect(),
     ]);
     const customerMap = new Map(customers.map((c) => [c._id, c]));
     const orderMap = new Map(orders.map((o) => [o._id, o]));
+    const affiliateMap = new Map(
+      affiliates.map((a) => [a.code.toUpperCase(), a.name]),
+    );
     return tickets
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map((ticket) => {
@@ -773,6 +777,9 @@ export const listTickets = query({
           ...ticket,
           customerName: cust?.name ?? ticket.email ?? "Guest",
           customerEmail: cust?.email ?? ticket.email ?? "",
+          partnerName: ticket.affiliateCode
+            ? (affiliateMap.get(ticket.affiliateCode.toUpperCase()) ?? null)
+            : null,
           orderReference: ord?.reference ?? null,
           messageCount: thread.length,
           lastAuthor: lastMsg?.author ?? "customer",
@@ -1182,14 +1189,17 @@ export const listAffiliates = query({
   args: secret,
   handler: async (ctx, args) => {
     await assertStaffOrMachine(ctx, args.secret);
-    const [affiliates, banks, agreements, attributions, orders, ledger] = await Promise.all([
-      ctx.db.query("affiliates").collect(),
-      ctx.db.query("affiliateBankDetails").collect(),
-      ctx.db.query("affiliateAgreements").collect(),
-      ctx.db.query("affiliateAttribution").collect(),
-      ctx.db.query("orders").collect(),
-      ctx.db.query("affiliateCredit").collect(),
-    ]);
+    const [affiliates, banks, agreements, attributions, orders, ledger, tickets, events] =
+      await Promise.all([
+        ctx.db.query("affiliates").collect(),
+        ctx.db.query("affiliateBankDetails").collect(),
+        ctx.db.query("affiliateAgreements").collect(),
+        ctx.db.query("affiliateAttribution").collect(),
+        ctx.db.query("orders").collect(),
+        ctx.db.query("affiliateCredit").collect(),
+        ctx.db.query("tickets").collect(),
+        ctx.db.query("events").collect(),
+      ]);
 
     const orderMap = new Map(orders.map((o) => [o._id, o]));
 
@@ -1226,6 +1236,13 @@ export const listAffiliates = query({
         const commissionOwedCents = entries[0]?.balanceCents ?? 0;
 
         // Desk strictly sees boolean bankDetailsOnFile, NEVER raw account numbers
+        const code = affiliate.code.toUpperCase();
+        const partnerTickets = tickets.filter((t) => t.affiliateCode?.toUpperCase() === code);
+        const visits = new Set(
+          events
+            .filter((e) => e.name === "affiliate_visit" && e.affiliateCode?.toUpperCase() === code)
+            .map((e) => e.distinctId),
+        );
         return {
           ...affiliate,
           bankDetailsOnFile: banks.some((bank) => bank.affiliateId === affiliate._id),
@@ -1234,8 +1251,228 @@ export const listAffiliates = query({
           waitingOrders: waiting.length,
           attributedRevenueCents,
           commissionOwedCents,
+          ticketCount: partnerTickets.length,
+          openTicketCount: partnerTickets.filter((t) => t.status !== "closed").length,
+          referredVisits: visits.size,
         };
       });
+  },
+});
+
+/**
+ * One partner with everything the desk detail page needs: rates, performance,
+ * support history, payouts, ledger, and the signed agreement.
+ */
+export const getAffiliateDetail = query({
+  args: { secret: v.string(), id: v.id("affiliates") },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const affiliate = await ctx.db.get(args.id);
+    if (!affiliate) return null;
+
+    const code = affiliate.code.toUpperCase();
+    const [attributions, orders, lines, ledger, payouts, tickets, messages, agreements, banks, customers, events] =
+      await Promise.all([
+        ctx.db.query("affiliateAttribution").collect(),
+        ctx.db.query("orders").collect(),
+        ctx.db.query("orderItems").collect(),
+        ctx.db
+          .query("affiliateCredit")
+          .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+          .collect(),
+        ctx.db.query("payouts").collect(),
+        ctx.db.query("tickets").collect(),
+        ctx.db.query("ticketMessages").collect(),
+        ctx.db
+          .query("affiliateAgreements")
+          .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+          .collect(),
+        ctx.db
+          .query("affiliateBankDetails")
+          .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+          .collect(),
+        ctx.db.query("customers").collect(),
+        ctx.db.query("events").collect(),
+      ]);
+
+    const orderMap = new Map(orders.map((o) => [o._id, o]));
+    const attrs = attributions.filter(
+      (a) => a.affiliateId === affiliate._id || a.code === affiliate.code,
+    );
+    const direct = orders.filter(
+      (o) => o.affiliateId === affiliate._id || o.affiliateCode?.toUpperCase() === code,
+    );
+    const relatedIds = new Set([...attrs.map((a) => a.orderId), ...direct.map((o) => o._id)]);
+    const related = [...relatedIds]
+      .map((id) => orderMap.get(id))
+      .filter((o): o is NonNullable<typeof o> => Boolean(o));
+    const paid = related.filter((o) => isRecognised(o.status));
+    const waiting = related.filter((o) => o.status === "pending_payment" || o.status === "pending");
+
+    const attributedRevenueCents = paid.reduce(
+      (sum, o) => sum + (o.goodsCents ?? o.totalCents),
+      0,
+    );
+    ledger.sort((a, b) => b.createdAt - a.createdAt);
+    const commissionOwedCents = ledger[0]?.balanceCents ?? 0;
+    const lifetimeEarnedCents = ledger
+      .filter((e) => e.type === "earned")
+      .reduce((sum, e) => sum + e.amountCents, 0);
+
+    const partnerTickets = tickets
+      .filter((t) => t.affiliateCode?.toUpperCase() === code)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((t) => {
+        const thread = messages.filter((m) => m.ticketId === t._id);
+        const last = [...thread].sort((a, b) => b.createdAt - a.createdAt)[0];
+        return {
+          _id: String(t._id),
+          subject: t.subject,
+          status: t.status,
+          createdAt: t.createdAt,
+          updatedAt: t.updatedAt,
+          messageCount: thread.length,
+          preview: last?.body?.slice(0, 140) ?? "",
+        };
+      });
+
+    const myPayouts = payouts
+      .filter((p) => p.affiliateId === affiliate._id)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((p) => ({
+        _id: String(p._id),
+        amountCents: p.amountCents,
+        bonusCents: p.bonusCents ?? null,
+        method: p.method,
+        status: p.status,
+        reason: p.reason ?? null,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+      }));
+
+    const visits = new Set(
+      events
+        .filter((e) => e.name === "affiliate_visit" && e.affiliateCode?.toUpperCase() === code)
+        .map((e) => e.distinctId),
+    );
+
+    const customer = customers.find(
+      (c) => c.email.trim().toLowerCase() === affiliate.email.trim().toLowerCase(),
+    );
+
+    const paidIds = new Set(paid.map((o) => String(o._id)));
+    const productTotals = new Map<string, { slug: string; name: string; units: number; cents: number }>();
+    for (const line of lines) {
+      if (!paidIds.has(String(line.orderId))) continue;
+      const current = productTotals.get(line.productSlug) ?? {
+        slug: line.productSlug,
+        name: line.productName,
+        units: 0,
+        cents: 0,
+      };
+      current.units += line.quantity;
+      current.cents += line.lineTotalCents;
+      productTotals.set(line.productSlug, current);
+    }
+
+    return {
+      affiliate: {
+        _id: String(affiliate._id),
+        name: affiliate.name,
+        email: affiliate.email,
+        code: affiliate.code,
+        status: affiliate.status,
+        discountPercent: affiliate.discountPercent,
+        commissionPercent: affiliate.commissionPercent,
+        notes: affiliate.notes ?? null,
+        createdAt: affiliate.createdAt,
+      },
+      customer: customer
+        ? { _id: String(customer._id), name: customer.name, email: customer.email }
+        : null,
+      bankDetailsOnFile: banks.length > 0,
+      // Masked only: the desk never sees raw account digits.
+      bankMasked: banks[0] ? `•••• ${banks[0].accountNumber.slice(-4)}` : null,
+      performance: {
+        paidOrders: paid.length,
+        waitingOrders: waiting.length,
+        attributedRevenueCents,
+        commissionOwedCents,
+        lifetimeEarnedCents,
+        referredVisits: visits.size,
+        conversionPct: visits.size > 0 ? Math.round((paid.length / visits.size) * 100) : null,
+      },
+      tickets: partnerTickets,
+      payouts: myPayouts,
+      ledger: ledger.slice(0, 30).map((e) => ({
+        _id: String(e._id),
+        type: e.type,
+        amountCents: e.amountCents,
+        balanceCents: e.balanceCents,
+        note: e.note ?? null,
+        createdAt: e.createdAt,
+      })),
+      topProducts: [...productTotals.values()].sort((a, b) => b.cents - a.cents).slice(0, 5),
+      agreement: agreements.length > 0
+        ? {
+            version: agreements[0].version,
+            signedName: agreements[0].signedName,
+            signedAt: agreements[0].signedAt,
+            documentHash: agreements[0].documentHash,
+            email: agreements[0].email ?? null,
+            ip: agreements[0].ip,
+            consentAccepted: agreements[0].consentAccepted ?? [],
+          }
+        : null,
+    };
+  },
+});
+
+/**
+ * Edits an existing partner's rates and details. Ledger, agreements, payouts,
+ * attributions, and bank details are untouched, so raising commission never
+ * destroys history.
+ */
+export const updateAffiliate = mutation({
+  args: {
+    secret: v.string(),
+    id: v.id("affiliates"),
+    name: v.string(),
+    code: v.string(),
+    discountPercent: v.number(),
+    commissionPercent: v.number(),
+    notes: v.optional(v.string()),
+    status: v.union(v.literal("active"), v.literal("paused")),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const affiliate = await ctx.db.get(args.id);
+    if (!affiliate) throw new Error("Partner not found");
+
+    const name = args.name.trim();
+    if (name.length < 2) throw new Error("Enter the partner name");
+    const code = args.code.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,24}$/.test(code)) {
+      throw new Error("Code must be 3 to 24 characters, letters, numbers, dash or underscore");
+    }
+
+    const clash = await ctx.db
+      .query("affiliates")
+      .withIndex("by_code", (q) => q.eq("code", code))
+      .unique();
+    if (clash && clash._id !== affiliate._id) {
+      throw new Error("That code already belongs to another partner");
+    }
+
+    await ctx.db.patch(affiliate._id, {
+      name,
+      code,
+      discountPercent: Math.min(50, Math.max(1, Math.round(args.discountPercent))),
+      commissionPercent: Math.min(50, Math.max(1, Math.round(args.commissionPercent))),
+      notes: args.notes?.trim() || undefined,
+      status: args.status,
+    });
+    return affiliate._id;
   },
 });
 
