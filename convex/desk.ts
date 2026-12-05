@@ -187,6 +187,44 @@ export const upsertFromClerk = mutation({
   },
 });
 
+/**
+ * Removes a customer row by Clerk user id. Only for clearing rows left by
+ * `scripts/check-clerk-webhook-live.ts`; it refuses any row that has orders
+ * or tickets so a real customer cannot be deleted by mistake.
+ */
+export const deleteCustomerByUserId = mutation({
+  args: { ...secret, userId: v.string() },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const customer = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    if (!customer) return { deleted: false, reason: "not found" };
+
+    const [orders, tickets] = await Promise.all([
+      ctx.db
+        .query("orders")
+        .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+        .collect(),
+      ctx.db.query("tickets").collect(),
+    ]);
+    const hasTickets = tickets.some((ticket) => ticket.customerId === customer._id);
+    if (orders.length > 0 || hasTickets) {
+      return { deleted: false, reason: "customer has orders or tickets" };
+    }
+
+    const credits = await ctx.db
+      .query("customerCredits")
+      .withIndex("by_customer", (q) => q.eq("customerId", customer._id))
+      .collect();
+    for (const credit of credits) await ctx.db.delete(credit._id);
+
+    await ctx.db.delete(customer._id);
+    return { deleted: true };
+  },
+});
+
 export const saveProfile = mutation({
   args: {
     userId: v.string(),
