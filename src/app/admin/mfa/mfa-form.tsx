@@ -9,11 +9,13 @@ export function MfaForm({
   qr,
   secret,
   lockedUntil,
+  next = "/admin",
 }: {
   mode: "enroll" | "verify";
   qr: string | null;
   secret: string | null;
   lockedUntil?: number | null;
+  next?: string;
 }) {
   const [code, setCode] = useState("");
   const [backups, setBackups] = useState<string[] | null>(null);
@@ -30,7 +32,7 @@ export function MfaForm({
         setBackups(result.backups);
         setSubmitting(false);
       } else {
-        window.location.href = "/admin";
+        window.location.href = next;
       }
     } catch (caught) {
       setSubmitting(false);
@@ -54,7 +56,7 @@ export function MfaForm({
         <div className="flex items-center justify-between gap-3 pt-1">
           <CopyButton text={backups.join("\n")} label="Copy codes" />
           <a
-            href="/admin"
+            href={next}
             className="inline-flex h-10 items-center justify-center rounded-[8px] bg-[#161616] px-4 text-[13px] font-medium text-white hover:bg-black"
           >
             Enter The Desk

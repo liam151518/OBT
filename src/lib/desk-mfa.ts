@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
 import QRCode from "qrcode";
 import { redirect } from "next/navigation";
-import { setDeskMfaCookie } from "@/lib/desk-mfa-token";
+import { setDeskMfaCookie } from "@/lib/desk-mfa-cookie";
 import { isAdmin } from "@/lib/session";
 
 const BRAND_ISSUER = "One Body Temple";

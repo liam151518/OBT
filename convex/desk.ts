@@ -147,6 +147,46 @@ export const requestReview = mutation({
   },
 });
 
+/**
+ * Clerk `user.created` / `user.updated` → customers row. Only the identity
+ * fields are written, so an order or a saved profile is never clobbered.
+ * A blank Clerk name leaves the stored name alone.
+ */
+export const upsertFromClerk = mutation({
+  args: {
+    ...secret,
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    createdAt: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    await assertStaffOrMachine(ctx, args.secret);
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .unique();
+    const name = args.name.trim();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        email: args.email,
+        ...(name ? { name } : {}),
+        updatedAt: now,
+      });
+      return existing._id;
+    }
+    return await ctx.db.insert("customers", {
+      userId: args.userId,
+      email: args.email,
+      name: name || "Member",
+      newsletterOptIn: false,
+      createdAt: args.createdAt ?? now,
+      updatedAt: now,
+    });
+  },
+});
+
 export const saveProfile = mutation({
   args: {
     userId: v.string(),

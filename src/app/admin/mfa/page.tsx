@@ -4,8 +4,17 @@ import { loadMfa } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function MfaPage() {
+export default async function MfaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect_url?: string }>;
+}) {
   const state = await loadMfa();
+  const raw = (await searchParams).redirect_url;
+  // Only same-origin paths, so the gate cannot be used as an open redirect.
+  const next = raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/admin/mfa")
+    ? raw
+    : "/admin";
   return (
     <main className="desk flex min-h-screen flex-col bg-[#FAFAF8] text-[#161616]">
       <header className="flex h-[56px] items-center justify-between border-b border-[#262626] bg-[#0F0F0F] px-5 text-white">
@@ -35,6 +44,7 @@ export default async function MfaPage() {
               qr={state.qr}
               secret={state.secret}
               lockedUntil={state.lockedUntil}
+              next={next}
             />
           </div>
         </div>

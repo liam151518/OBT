@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { isDeskSessionVerified } from "@/lib/desk-mfa-token";
+import { isDeskSessionVerified } from "@/lib/desk-mfa-cookie";
 
 export const isAdmin = cache(async () => {
   const user = await currentUser();
