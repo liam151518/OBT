@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { syncSignedInCustomer } from "@/lib/sync-customer";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  await syncSignedInCustomer();
   return (
     <div className="min-h-screen bg-white text-ink">
       <header className="border-b border-black/10 bg-white">

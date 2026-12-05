@@ -5,11 +5,13 @@ import { AccountNav } from "@/components/account/account-nav";
 import type { AccountNavCounts } from "@/components/account/types";
 import { loyaltyWord } from "@/lib/loyalty";
 import { isAdmin } from "@/lib/session";
+import { syncSignedInCustomer } from "@/lib/sync-customer";
 
 const RECOGNISED = new Set(["paid", "packing", "shipped", "delivered"]);
 const ACTIVE_STATUS = new Set(["pending", "pending_payment", "paid", "packing", "shipped"]);
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+  await syncSignedInCustomer();
   const { userId } = await auth();
   let credit = 0;
   let staff = false;
