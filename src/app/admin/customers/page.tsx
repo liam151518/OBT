@@ -13,6 +13,15 @@ export const dynamic = "force-dynamic";
 // A real table, so every row shares one column grid and cannot drift.
 const TH = "px-4 py-2.5 text-left text-[11.5px] font-semibold text-[#5C5C5C] whitespace-nowrap";
 const TD = "px-4 py-3 text-[13px] align-middle";
+// Fixed widths on the data columns so the pills and labels never wrap.
+const COL = {
+  customer: "w-[34%] min-w-[260px]",
+  orders: "w-[9%]",
+  spend: "w-[12%]",
+  activity: "w-[15%] whitespace-nowrap",
+  standing: "w-[18%]",
+  partner: "w-[12%]",
+} as const;
 
 export default async function CustomersPage({
   searchParams,
@@ -110,15 +119,15 @@ export default async function CustomersPage({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse">
+            <table className="w-full min-w-[1000px] table-fixed border-collapse">
               <thead>
                 <tr className="border-b border-[#E4E4E0] bg-[#FAFAF8]">
-                  <th scope="col" className={TH}>Customer</th>
-                  <th scope="col" className={`${TH} text-right`}>Orders</th>
-                  <th scope="col" className={`${TH} text-right`}>Spend</th>
-                  <th scope="col" className={TH}>Last activity</th>
-                  <th scope="col" className={TH}>Standing</th>
-                  <th scope="col" className={`${TH} text-right`}>Partner</th>
+                  <th scope="col" className={`${TH} ${COL.customer}`}>Customer</th>
+                  <th scope="col" className={`${TH} ${COL.orders} text-right`}>Orders</th>
+                  <th scope="col" className={`${TH} ${COL.spend} text-right`}>Spend</th>
+                  <th scope="col" className={`${TH} ${COL.activity}`}>Last activity</th>
+                  <th scope="col" className={`${TH} ${COL.standing}`}>Standing</th>
+                  <th scope="col" className={`${TH} ${COL.partner} text-right`}>Partner</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E4E4E0]">
@@ -135,7 +144,7 @@ export default async function CustomersPage({
 
                   return (
                     <tr key={row.customer._id} className="bg-white transition-colors hover:bg-[#FAFAF8]">
-                      <td className={TD}>
+                      <td className={`${TD} ${COL.customer}`}>
                         <Link
                           href={`/admin/customers/${row.customer._id}`}
                           className="group flex min-w-0 items-center gap-3"
@@ -154,19 +163,19 @@ export default async function CustomersPage({
                         </Link>
                       </td>
 
-                      <td className={`${TD} tabular text-right font-medium text-[#161616]`}>
+                      <td className={`${TD} ${COL.orders} tabular text-right font-medium text-[#161616]`}>
                         {row.paidOrders}
                       </td>
 
-                      <td className={`${TD} tabular text-right font-semibold text-[#161616]`}>
+                      <td className={`${TD} ${COL.spend} tabular text-right font-semibold text-[#161616]`}>
                         {formatCents(row.spendCents)}
                       </td>
 
-                      <td className={`${TD} tabular whitespace-nowrap text-[12px] text-[#5C5C5C]`}>
+                      <td className={`${TD} ${COL.activity} tabular text-[12px] text-[#5C5C5C]`}>
                         {activityLabel} {formatRelativeTime(lastActivity)}
                       </td>
 
-                      <td className={TD}>
+                      <td className={`${TD} ${COL.standing}`}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
                           {row.customer.newsletterOptIn ? (
@@ -175,7 +184,7 @@ export default async function CustomersPage({
                         </div>
                       </td>
 
-                      <td className={`${TD} text-right`}>
+                      <td className={`${TD} ${COL.partner} text-right`}>
                         {row.affiliate ? (
                           <StatusPill
                             status={row.affiliate.status}
