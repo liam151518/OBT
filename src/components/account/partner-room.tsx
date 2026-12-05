@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PartnerOnboarding } from "@/components/account/partner-onboarding";
-import type { AccountPartnerMetrics } from "@/components/account/types";
 import {
-  FunnelChart,
-  OrdersDonut,
-  RevenueBandChart,
-  SolidArcGauge,
-  Sparkline,
-} from "@/components/ui/charts";
+  OrderMix,
+  PayoutProgress,
+  RevenueArea,
+  StageBars,
+} from "@/components/account/partner-charts";
+import type { AccountPartnerMetrics } from "@/components/account/types";
+import { Sparkline } from "@/components/ui/charts";
 import { formatCents, formatDateTime, formatShortDate } from "@/lib/format";
 import { LEGAL_REVIEW_NOTICE } from "@/lib/partner-agreement";
 
@@ -180,15 +180,6 @@ export function PartnerRoom({
     (agreement?.signedName ?? "").trim().length > 1 &&
     accountName.trim().toLowerCase() !== (agreement?.signedName ?? "").trim().toLowerCase();
 
-  // Progress toward the R50 minimum payout.
-  const payoutGoalCents = 5_000;
-  const payoutProgress = Math.min(100, Math.round((metrics.availableToRequestCents / payoutGoalCents) * 100));
-
-  const donutSlices = [
-    { key: "paid", label: "Paid", value: metrics.paidOrders, color: "var(--chart-3)" },
-    { key: "waiting", label: "Awaiting", value: metrics.waitingOrders, color: "var(--chart-5)" },
-  ];
-
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -327,29 +318,25 @@ export function PartnerRoom({
         />
       </div>
 
-      {/* CHARTS */}
-      <Band title="Attributed revenue" sub="Last 30 days, paid orders only" bodyClass="px-3 py-4">
-        <RevenueBandChart data={metrics.byDay} hasPrevious={false} />
+      {/* CHARTS: each chart fills its card, no nested boxes */}
+      <Band title="Attributed revenue" sub="Last 30 days, paid orders only" bodyClass="px-3 py-3">
+        <RevenueArea points={metrics.byDay} height={230} />
       </Band>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Band title="From visit to delivery" sub="How far your referrals go" className="lg:col-span-5" bodyClass="px-3 py-4">
-          <FunnelChart steps={metrics.funnel} />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+        <Band
+          title="From visit to delivery"
+          sub="How far your referrals go"
+          className="lg:col-span-5"
+          bodyClass="p-5"
+        >
+          <StageBars steps={metrics.funnel} />
         </Band>
-        <Band title="Next payout" sub="R50 minimum" className="lg:col-span-4" bodyClass="flex items-center justify-center py-2">
-          <SolidArcGauge
-            label="Ready"
-            value={metrics.availableToRequestCents}
-            max={payoutGoalCents}
-            display={formatCents(metrics.availableToRequestCents)}
-          />
+        <Band title="Next payout" sub="R50 minimum" className="lg:col-span-4" bodyClass="p-5">
+          <PayoutProgress availableCents={metrics.availableToRequestCents} goalCents={5_000} />
         </Band>
-        <Band title="Order mix" sub="Paid versus awaiting" className="lg:col-span-3" bodyClass="flex items-center justify-center py-2">
-          {metrics.paidOrders + metrics.waitingOrders > 0 ? (
-            <OrdersDonut slices={donutSlices} />
-          ) : (
-            <p className="py-8 text-xs text-ink/55">No orders yet</p>
-          )}
+        <Band title="Order mix" sub="Paid versus awaiting" className="lg:col-span-3" bodyClass="p-5">
+          <OrderMix paid={metrics.paidOrders} waiting={metrics.waitingOrders} />
         </Band>
       </div>
 
