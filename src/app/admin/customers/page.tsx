@@ -112,7 +112,7 @@ export default async function CustomersPage({
         campaigns={campaignOptions}
       />
 
-      <Card className="py-0">
+      <Card className="gap-0 py-0">
         {filtered.length === 0 ? (
           <div className="px-5 py-12 text-center text-[13px] text-[#6E6E6E]">
             {rows.length === 0 ? "No customers yet." : "0 customers match this filter."}
@@ -141,15 +141,16 @@ export default async function CustomersPage({
                       .toUpperCase() || "OB";
                   const lastActivity = row.lastPaidAt ?? row.customer.createdAt;
                   const activityLabel = row.lastPaidAt ? "Paid" : "Joined";
+                  const href = `/admin/customers/${row.customer._id}`;
 
                   return (
-                    <tr key={row.customer._id} className="bg-white transition-colors hover:bg-[#FAFAF8]">
+                    <tr
+                      key={row.customer._id}
+                      className="group bg-white transition-colors hover:bg-[#FAFAF8]"
+                    >
                       <td className={`${TD} ${COL.customer}`}>
-                        <Link
-                          href={`/admin/customers/${row.customer._id}`}
-                          className="group flex min-w-0 items-center gap-3"
-                        >
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F4F4F1] text-[11.5px] font-semibold text-[#161616] ring-1 ring-[#E4E4E0]">
+                        <Link href={href} className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F4F4F1] text-[12px] font-semibold text-[#161616] ring-1 ring-[#E4E4E0] transition group-hover:bg-[#161616] group-hover:text-white group-hover:ring-[#161616]">
                             {initials}
                           </span>
                           <span className="min-w-0">
@@ -159,40 +160,63 @@ export default async function CustomersPage({
                             <span className="block truncate text-[12px] text-[#5C5C5C]">
                               {row.customer.email}
                             </span>
+                            {row.customer.phone ? (
+                              <span className="tabular block truncate text-[11.5px] text-[#9E9E98]">
+                                {row.customer.phone}
+                              </span>
+                            ) : null}
                           </span>
                         </Link>
                       </td>
 
-                      <td className={`${TD} ${COL.orders} tabular text-right font-medium text-[#161616]`}>
-                        {row.paidOrders}
+                      <td className={`${TD} ${COL.orders} tabular text-right`}>
+                        <Link href={href} className="block">
+                          {row.paidOrders > 0 ? (
+                            <span className="font-medium text-[#161616]">{row.paidOrders}</span>
+                          ) : (
+                            <span className="text-[#9E9E98]">0</span>
+                          )}
+                        </Link>
                       </td>
 
-                      <td className={`${TD} ${COL.spend} tabular text-right font-semibold text-[#161616]`}>
-                        {formatCents(row.spendCents)}
+                      <td className={`${TD} ${COL.spend} tabular text-right`}>
+                        <Link href={href} className="block">
+                          {row.spendCents > 0 ? (
+                            <span className="font-semibold text-[#161616]">
+                              {formatCents(row.spendCents)}
+                            </span>
+                          ) : (
+                            <span className="text-[#9E9E98]">—</span>
+                          )}
+                        </Link>
                       </td>
 
                       <td className={`${TD} ${COL.activity} tabular text-[12px] text-[#5C5C5C]`}>
-                        {activityLabel} {formatRelativeTime(lastActivity)}
+                        <Link href={href} className="block">
+                          {activityLabel} {formatRelativeTime(lastActivity)}
+                        </Link>
                       </td>
 
                       <td className={`${TD} ${COL.standing}`}>
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <Link href={href} className="flex flex-wrap items-center gap-1.5">
                           <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
                           {row.customer.newsletterOptIn ? (
                             <StatusPill status="active" label="Newsletter" tone="info" />
                           ) : null}
-                        </div>
+                        </Link>
                       </td>
 
                       <td className={`${TD} ${COL.partner} text-right`}>
-                        {row.affiliate ? (
-                          <StatusPill
-                            status={row.affiliate.status}
-                            label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
-                          />
-                        ) : (
-                          <span className="text-[12px] text-[#9E9E98]">—</span>
-                        )}
+                        <Link href={href} className="block">
+                          {row.affiliate ? (
+                            <StatusPill
+                              status={row.affiliate.status}
+                              label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
+                            />
+                          ) : (
+                            <span className="text-[12px] text-[#9E9E98]">—</span>
+                          )}
+                        </Link>
                       </td>
                     </tr>
                   );
