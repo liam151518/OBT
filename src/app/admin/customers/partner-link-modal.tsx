@@ -30,10 +30,12 @@ export function PartnerLinkButton({
   customer,
   onLink,
   onUnlink,
+  triggerLabel,
 }: {
   customer: PartnerLinkCustomer;
   onLink: (formData: FormData) => Promise<void>;
   onUnlink: (affiliateId: string) => Promise<void>;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -100,13 +102,13 @@ export function PartnerLinkButton({
         type="button"
         onClick={openModal}
         className={
-          "inline-flex h-8 items-center rounded-[8px] border px-2.5 text-[12px] font-medium transition " +
+          "inline-flex h-9 items-center rounded-[8px] border px-3 text-[12.5px] font-medium transition " +
           (linked
             ? "border-[#E4E4E0] bg-white text-[#161616] hover:bg-[#F4F4F1]"
-            : "border-[#C2410C]/30 bg-[#FFF7ED] text-[#9A3412] hover:bg-[#FFEDD5]")
+            : "border-[#E4E4E0] bg-white text-[#5C5C5C] hover:bg-[#F4F4F1] hover:text-[#161616]")
         }
       >
-        {linked ? "Edit partner" : "Link partner"}
+        {triggerLabel ?? (linked ? "Edit partner" : "Link partner")}
       </button>
 
       {open ? (

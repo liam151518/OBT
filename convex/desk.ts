@@ -288,7 +288,27 @@ export const getCustomer = query({
       .filter((ticket) => ticket.customerId === customer._id)
       .sort((a, b) => b.updatedAt - a.updatedAt);
 
-    return { customer, orders, tickets, totalItems };
+    // Partner state for this shopper, joined on email like listCustomers.
+    const affiliates = await ctx.db.query("affiliates").collect();
+    const affiliate = affiliates.find(
+      (item) => item.email.trim().toLowerCase() === customer.email.trim().toLowerCase(),
+    );
+
+    return {
+      customer,
+      orders,
+      tickets,
+      totalItems,
+      affiliate: affiliate
+        ? {
+            _id: affiliate._id,
+            code: affiliate.code,
+            status: affiliate.status,
+            discountPercent: affiliate.discountPercent,
+            commissionPercent: affiliate.commissionPercent,
+          }
+        : null,
+    };
   },
 });
 

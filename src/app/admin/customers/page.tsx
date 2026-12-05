@@ -1,20 +1,18 @@
-import { fetchMutation, fetchQuery } from "convex/nextjs";
+import { fetchQuery } from "convex/nextjs";
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
 import { api } from "../../../../convex/_generated/api";
-import type { Id } from "../../../../convex/_generated/dataModel";
 import { Card } from "@/components/ui/card";
 import { LoyaltyBadge, StatStrip, StatusPill } from "@/components/desk/ui/primitives";
 import { formatCents, formatRelativeTime } from "@/lib/format";
 import { staffClient } from "@/lib/session";
 import { syncAllClerkCustomers } from "@/lib/sync-customer";
 import { CustomersFilterBar } from "./customers-filter";
-import { PartnerLinkButton } from "./partner-link-modal";
 
 export const dynamic = "force-dynamic";
 
-const GRID =
-  "grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.6fr)_72px_104px_112px_minmax(0,1fr)_auto]";
+// A real table, so every row shares one column grid and cannot drift.
+const TH = "px-4 py-2.5 text-left text-[11.5px] font-semibold text-[#5C5C5C] whitespace-nowrap";
+const TD = "px-4 py-3 text-[13px] align-middle";
 
 export default async function CustomersPage({
   searchParams,
@@ -31,31 +29,6 @@ export default async function CustomersPage({
   const partner = sp.partner ?? "all";
 
   const rows = await fetchQuery(api.desk.listCustomers, { secret });
-
-  async function linkPartner(formData: FormData) {
-    "use server";
-    const s = await staffClient();
-    await fetchMutation(api.desk.linkCustomerToAffiliate, {
-      secret: s,
-      customerId: String(formData.get("customerId")) as Id<"customers">,
-      code: String(formData.get("code") ?? ""),
-      discountPercent: Number(formData.get("discountPercent") ?? 10),
-      commissionPercent: Number(formData.get("commissionPercent") ?? 10),
-    });
-    revalidatePath("/admin/customers");
-    revalidatePath("/admin/affiliates");
-  }
-
-  async function unlinkPartner(affiliateId: string) {
-    "use server";
-    const s = await staffClient();
-    await fetchMutation(api.desk.unlinkCustomerFromAffiliate, {
-      secret: s,
-      affiliateId: affiliateId as Id<"affiliates">,
-    });
-    revalidatePath("/admin/customers");
-    revalidatePath("/admin/affiliates");
-  }
 
   const campaignOptions = Array.from(
     new Set(
@@ -131,129 +104,99 @@ export default async function CustomersPage({
       />
 
       <Card className="py-0">
-        <div
-          className={`${GRID} hidden border-b border-[#E4E4E0] bg-[#FAFAF8] px-4 py-2.5 text-[11.5px] font-semibold text-[#5C5C5C] lg:grid`}
-        >
-          <span>Customer</span>
-          <span>Orders</span>
-          <span>Spend</span>
-          <span>Last activity</span>
-          <span>Standing</span>
-          <span className="text-right">Partner</span>
-        </div>
-
         {filtered.length === 0 ? (
           <div className="px-5 py-12 text-center text-[13px] text-[#6E6E6E]">
             {rows.length === 0 ? "No customers yet." : "0 customers match this filter."}
           </div>
         ) : (
-          <div className="divide-y divide-[#E4E4E0]">
-            {filtered.map((row) => {
-              const initials =
-                row.customer.name
-                  .split(/\s+/)
-                  .map((p) => p[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase() || "OB";
-              const lastActivity = row.lastPaidAt ?? row.customer.createdAt;
-              const activityLabel = row.lastPaidAt ? "Paid" : "Joined";
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[920px] border-collapse">
+              <thead>
+                <tr className="border-b border-[#E4E4E0] bg-[#FAFAF8]">
+                  <th scope="col" className={TH}>Customer</th>
+                  <th scope="col" className={`${TH} text-right`}>Orders</th>
+                  <th scope="col" className={`${TH} text-right`}>Spend</th>
+                  <th scope="col" className={TH}>Last activity</th>
+                  <th scope="col" className={TH}>Standing</th>
+                  <th scope="col" className={`${TH} text-right`}>Partner</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E4E0]">
+                {filtered.map((row) => {
+                  const initials =
+                    row.customer.name
+                      .split(/\s+/)
+                      .map((p) => p[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase() || "OB";
+                  const lastActivity = row.lastPaidAt ?? row.customer.createdAt;
+                  const activityLabel = row.lastPaidAt ? "Paid" : "Joined";
 
-              return (
-                <div
-                  key={row.customer._id}
-                  className={`${GRID} bg-white px-4 py-3 text-[13px] transition-colors hover:bg-[#FAFAF8]`}
-                >
-                  <Link
-                    href={`/admin/customers/${row.customer._id}`}
-                    className="flex min-w-0 items-center gap-3"
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F4F4F1] text-[11.5px] font-semibold text-[#161616] ring-1 ring-[#E4E4E0]">
-                      {initials}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold text-[#161616]">
-                        {row.customer.name}
-                      </span>
-                      <span className="block truncate text-[12px] text-[#5C5C5C]">
-                        {row.customer.email}
-                      </span>
-                    </span>
-                  </Link>
+                  return (
+                    <tr key={row.customer._id} className="bg-white transition-colors hover:bg-[#FAFAF8]">
+                      <td className={TD}>
+                        <Link
+                          href={`/admin/customers/${row.customer._id}`}
+                          className="group flex min-w-0 items-center gap-3"
+                        >
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F4F4F1] text-[11.5px] font-semibold text-[#161616] ring-1 ring-[#E4E4E0]">
+                            {initials}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-[#161616] group-hover:underline">
+                              {row.customer.name}
+                            </span>
+                            <span className="block truncate text-[12px] text-[#5C5C5C]">
+                              {row.customer.email}
+                            </span>
+                          </span>
+                        </Link>
+                      </td>
 
-                  <span className="tabular hidden font-medium text-[#161616] lg:block">
-                    {row.paidOrders}
-                  </span>
+                      <td className={`${TD} tabular text-right font-medium text-[#161616]`}>
+                        {row.paidOrders}
+                      </td>
 
-                  <span className="tabular hidden font-semibold text-[#161616] lg:block">
-                    {formatCents(row.spendCents)}
-                  </span>
+                      <td className={`${TD} tabular text-right font-semibold text-[#161616]`}>
+                        {formatCents(row.spendCents)}
+                      </td>
 
-                  <span className="tabular hidden text-[12px] text-[#5C5C5C] lg:block">
-                    {activityLabel} {formatRelativeTime(lastActivity)}
-                  </span>
+                      <td className={`${TD} tabular whitespace-nowrap text-[12px] text-[#5C5C5C]`}>
+                        {activityLabel} {formatRelativeTime(lastActivity)}
+                      </td>
 
-                  <div className="hidden flex-wrap items-center gap-1.5 lg:flex">
-                    <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
-                    {row.customer.newsletterOptIn ? (
-                      <StatusPill status="active" label="Newsletter" tone="info" />
-                    ) : null}
-                    {row.affiliate ? (
-                      <StatusPill
-                        status={row.affiliate.status}
-                        label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
-                      />
-                    ) : null}
-                  </div>
+                      <td className={TD}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
+                          {row.customer.newsletterOptIn ? (
+                            <StatusPill status="active" label="Newsletter" tone="info" />
+                          ) : null}
+                        </div>
+                      </td>
 
-                  <div className="flex justify-end">
-                    <PartnerLinkButton
-                      customer={{
-                        customerId: String(row.customer._id),
-                        name: row.customer.name,
-                        email: row.customer.email,
-                        affiliate: row.affiliate
-                          ? {
-                              _id: String(row.affiliate._id),
-                              code: row.affiliate.code,
-                              status: row.affiliate.status,
-                              discountPercent: row.affiliate.discountPercent,
-                              commissionPercent: row.affiliate.commissionPercent,
-                            }
-                          : null,
-                      }}
-                      onLink={linkPartner}
-                      onUnlink={unlinkPartner}
-                    />
-                  </div>
-
-                  <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-11 text-[12px] text-[#5C5C5C] lg:hidden">
-                    <span className="tabular">
-                      {row.paidOrders} {row.paidOrders === 1 ? "order" : "orders"}
-                    </span>
-                    <span className="tabular font-semibold text-[#161616]">
-                      {formatCents(row.spendCents)}
-                    </span>
-                    <span className="tabular">
-                      {activityLabel} {formatRelativeTime(lastActivity)}
-                    </span>
-                    <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
-                    {row.customer.newsletterOptIn ? (
-                      <StatusPill status="active" label="Newsletter" tone="info" />
-                    ) : null}
-                    {row.affiliate ? (
-                      <StatusPill
-                        status={row.affiliate.status}
-                        label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
+                      <td className={`${TD} text-right`}>
+                        {row.affiliate ? (
+                          <StatusPill
+                            status={row.affiliate.status}
+                            label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
+                          />
+                        ) : (
+                          <span className="text-[12px] text-[#9E9E98]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </Card>
+
+      <p className="text-[12px] text-[#6E6E6E]">
+        Open a customer to make them a partner or change their code.
+      </p>
     </main>
   );
 }

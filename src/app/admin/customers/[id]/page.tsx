@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackLink, LoyaltyBadge, StatStrip, StatusPill } from "@/components/desk/ui/primitives";
 import { formatCents, formatShortDate } from "@/lib/format";
 import { staffClient } from "@/lib/session";
+import { PartnerLinkButton } from "../partner-link-modal";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,34 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
     revalidatePath(`/admin/customers/${id}`);
   }
 
-  const { customer, orders, tickets, totalItems } = data;
+  async function linkPartner(formData: FormData) {
+    "use server";
+    const s = await staffClient();
+    await fetchMutation(api.desk.linkCustomerToAffiliate, {
+      secret: s,
+      customerId: String(formData.get("customerId")) as Id<"customers">,
+      code: String(formData.get("code") ?? ""),
+      discountPercent: Number(formData.get("discountPercent") ?? 10),
+      commissionPercent: Number(formData.get("commissionPercent") ?? 10),
+    });
+    revalidatePath(`/admin/customers/${id}`);
+    revalidatePath("/admin/customers");
+    revalidatePath("/admin/affiliates");
+  }
+
+  async function unlinkPartner(affiliateId: string) {
+    "use server";
+    const s = await staffClient();
+    await fetchMutation(api.desk.unlinkCustomerFromAffiliate, {
+      secret: s,
+      affiliateId: affiliateId as Id<"affiliates">,
+    });
+    revalidatePath(`/admin/customers/${id}`);
+    revalidatePath("/admin/customers");
+    revalidatePath("/admin/affiliates");
+  }
+
+  const { customer, orders, tickets, totalItems, affiliate } = data;
   const paid = orders.filter((o) => RECOGNISED.has(o.status));
   const spend = paid.reduce((sum, o) => sum + o.totalCents, 0);
   const lastPaidAt =
@@ -229,6 +257,45 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
               ) : (
                 <p className="text-[#6E6E6E]">No saved address yet.</p>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Partner</CardTitle>
+              {affiliate ? <StatusPill status={affiliate.status} /> : null}
+            </CardHeader>
+            <CardContent className="space-y-3 text-[13px]">
+              {affiliate ? (
+                <p className="text-[#5C5C5C]">
+                  <span className="font-mono font-semibold text-[#161616]">{affiliate.code}</span> ·{" "}
+                  {affiliate.discountPercent}% buyer discount · {affiliate.commissionPercent}%
+                  commission
+                </p>
+              ) : (
+                <p className="text-[#6E6E6E]">
+                  Not a partner. Open this only when you want to give {customer.name} a partner code.
+                </p>
+              )}
+              <PartnerLinkButton
+                customer={{
+                  customerId: String(customer._id),
+                  name: customer.name,
+                  email: customer.email,
+                  affiliate: affiliate
+                    ? {
+                        _id: String(affiliate._id),
+                        code: affiliate.code,
+                        status: affiliate.status,
+                        discountPercent: affiliate.discountPercent,
+                        commissionPercent: affiliate.commissionPercent,
+                      }
+                    : null,
+                }}
+                onLink={linkPartner}
+                onUnlink={unlinkPartner}
+                triggerLabel={affiliate ? "Edit partner code" : "Make a partner"}
+              />
             </CardContent>
           </Card>
         </div>
