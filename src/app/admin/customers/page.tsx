@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { LoyaltyBadge } from "@/components/desk/ui/primitives";
 import { formatCents, formatRelativeTime } from "@/lib/format";
 import { staffClient } from "@/lib/session";
+import { syncAllClerkCustomers } from "@/lib/sync-customer";
 import { CustomersFilterBar } from "./customers-filter";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function CustomersPage({
   searchParams: Promise<{ q?: string; newsletter?: string; campaign?: string; sort?: string }>;
 }) {
   const secret = await staffClient();
+  await syncAllClerkCustomers(secret).catch(() => null);
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const newsletter = sp.newsletter ?? "all";
