@@ -112,14 +112,21 @@ export default async function CustomersPage({
         campaigns={campaignOptions}
       />
 
-      <Card className="gap-0 py-0">
+      {/*
+        A plain container, not Card. Card is `flex flex-col gap-3.5 py-4`, and
+        Tailwind emits gap-0/py-0 before gap-3.5/py-4, so those overrides lose
+        the cascade and leave a white band above the header.
+      */}
+      <div className="overflow-hidden rounded-[10px] bg-white ring-1 ring-[#E4E4E0]">
         {filtered.length === 0 ? (
           <div className="px-5 py-12 text-center text-[13px] text-[#6E6E6E]">
             {rows.length === 0 ? "No customers yet." : "0 customers match this filter."}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] table-fixed border-collapse">
+          <>
+            {/* Desktop: one shared column grid. */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[1000px] table-fixed border-collapse">
               <thead>
                 <tr className="border-b border-[#E4E4E0] bg-[#FAFAF8]">
                   <th scope="col" className={`${TH} ${COL.customer}`}>Customer</th>
@@ -223,9 +230,93 @@ export default async function CustomersPage({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+
+            {/* Mobile: one card per customer, nothing hidden behind a scroll. */}
+            <ul className="divide-y divide-[#E4E4E0] lg:hidden">
+              {filtered.map((row) => {
+                const initials =
+                  row.customer.name
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase() || "OB";
+                const lastActivity = row.lastPaidAt ?? row.customer.createdAt;
+                const activityLabel = row.lastPaidAt ? "Paid" : "Joined";
+
+                return (
+                  <li key={row.customer._id}>
+                    <Link
+                      href={`/admin/customers/${row.customer._id}`}
+                      className="block px-4 py-3.5 transition-colors active:bg-[#FAFAF8]"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F4F4F1] text-[12px] font-semibold text-[#161616] ring-1 ring-[#E4E4E0]">
+                          {initials}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[14px] font-semibold text-[#161616]">
+                            {row.customer.name}
+                          </p>
+                          <p className="truncate text-[12px] text-[#5C5C5C]">
+                            {row.customer.email}
+                          </p>
+                          {row.customer.phone ? (
+                            <p className="tabular truncate text-[11.5px] text-[#9E9E98]">
+                              {row.customer.phone}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <dl className="mt-3 grid grid-cols-3 gap-2 rounded-[8px] bg-[#FAFAF8] px-3 py-2">
+                        <div>
+                          <dt className="text-[10.5px] uppercase tracking-[0.08em] text-[#6E6E6E]">
+                            Orders
+                          </dt>
+                          <dd className="tabular text-[13px] font-medium text-[#161616]">
+                            {row.paidOrders}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10.5px] uppercase tracking-[0.08em] text-[#6E6E6E]">
+                            Spend
+                          </dt>
+                          <dd className="tabular text-[13px] font-semibold text-[#161616]">
+                            {row.spendCents > 0 ? formatCents(row.spendCents) : "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10.5px] uppercase tracking-[0.08em] text-[#6E6E6E]">
+                            {activityLabel}
+                          </dt>
+                          <dd className="tabular text-[13px] text-[#5C5C5C]">
+                            {formatRelativeTime(lastActivity)}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <LoyaltyBadge paidOrders={row.paidOrders} lastPaidAt={row.lastPaidAt} />
+                        {row.customer.newsletterOptIn ? (
+                          <StatusPill status="active" label="Newsletter" tone="info" />
+                        ) : null}
+                        {row.affiliate ? (
+                          <StatusPill
+                            status={row.affiliate.status}
+                            label={`${row.affiliate.code} · ${row.affiliate.commissionPercent}%`}
+                          />
+                        ) : null}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
-      </Card>
+      </div>
 
       <p className="text-[12px] text-[#6E6E6E]">
         Open a customer to make them a partner or change their code.
