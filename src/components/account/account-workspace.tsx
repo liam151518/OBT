@@ -49,6 +49,7 @@ export function AccountWorkspace({
   onSignPartnerAgreement,
   onSavePartnerBank,
   onRequestPartnerPayout,
+  onSavePartnerOnboarding,
 }: {
   section: AccountSection;
   orders: AccountOrder[];
@@ -76,6 +77,7 @@ export function AccountWorkspace({
   onSignPartnerAgreement?: (formData: FormData) => Promise<void>;
   onSavePartnerBank?: (formData: FormData) => Promise<void>;
   onRequestPartnerPayout?: (amountRands: number, method: "store_credit" | "bank") => Promise<void>;
+  onSavePartnerOnboarding?: (formData: FormData) => Promise<void>;
 }) {
   switch (section) {
     case "credit":
@@ -90,6 +92,7 @@ export function AccountWorkspace({
           onSignAgreement={onSignPartnerAgreement}
           onSaveBank={onSavePartnerBank}
           onRequestPayout={onRequestPartnerPayout}
+          onSaveOnboarding={onSavePartnerOnboarding}
         />
       ) : null;
 

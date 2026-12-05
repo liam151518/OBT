@@ -367,6 +367,8 @@ export default defineSchema({
     orderId: v.optional(v.id("orders")),
     email: v.optional(v.string()),
     subject: v.string(),
+    /** Set when the thread comes from a partner, so the desk can filter. */
+    affiliateCode: v.optional(v.string()),
     status: v.union(v.literal("open"), v.literal("waiting"), v.literal("closed")),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -463,6 +465,10 @@ export default defineSchema({
     bankName: v.string(),
     accountNumber: v.string(),
     branchCode: v.string(),
+    /** True when the partner confirmed the account is in their own name. */
+    ownAccount: v.optional(v.boolean()),
+    /** Set when the holder name differs from the signed legal name. */
+    differentHolderConfirmed: v.optional(v.boolean()),
     updatedAt: v.number(),
   }).index("by_affiliate", ["affiliateId"]),
 
@@ -473,6 +479,31 @@ export default defineSchema({
     signedName: v.string(),
     ip: v.string(),
     signedAt: v.number(),
+    /** The exact terms signed, so a later edit cannot alter what was agreed. */
+    documentText: v.optional(v.string()),
+    /** Verbatim typed signature. */
+    signatureText: v.optional(v.string()),
+    /** Account email the partner confirmed. */
+    email: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    /** Which identity check was used: "email_confirm" or "clerk_session". */
+    identityMethod: v.optional(v.string()),
+    identityVerifiedAt: v.optional(v.number()),
+    /** Each consent clause the partner ticked, in order. */
+    consentAccepted: v.optional(v.array(v.string())),
+  }).index("by_affiliate", ["affiliateId"]),
+
+  affiliateOnboarding: defineTable({
+    affiliateId: v.id("affiliates"),
+    /** Per-step completion: how_it_works, preferences, sign, bank. */
+    steps: v.array(v.string()),
+    acknowledgedAt: v.optional(v.number()),
+    preferredPayout: v.optional(v.union(v.literal("store_credit"), v.literal("bank"))),
+    marketingContact: v.optional(v.boolean()),
+    publicNameAllowed: v.optional(v.boolean()),
+    preferencesAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    updatedAt: v.number(),
   }).index("by_affiliate", ["affiliateId"]),
 
   payouts: defineTable({

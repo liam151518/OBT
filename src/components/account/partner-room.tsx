@@ -1,34 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { PartnerOnboarding } from "@/components/account/partner-onboarding";
 import type { AccountPartnerMetrics } from "@/components/account/types";
 import { FunnelChart, RevenueBandChart } from "@/components/ui/charts";
 import { formatCents, formatDateTime, formatShortDate } from "@/lib/format";
-import { AGREEMENT_HASH, AGREEMENT_TEXT, AGREEMENT_VERSION } from "@/lib/partner-agreement";
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="rounded-2xl border border-black/[0.09] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(14,14,14,0.04)]">
-      <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink/50">{label}</p>
-      <p className="tabular mt-1 font-serif text-2xl tracking-tight text-ink">{value}</p>
-      {sub ? <p className="mt-0.5 text-[11.5px] text-ink/55">{sub}</p> : null}
-    </div>
-  );
-}
+const FIELD =
+  "h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10";
 
-function Panel({
+function Band({
   title,
   sub,
   right,
   children,
+  className = "",
 }: {
   title: string;
   sub?: string;
   right?: React.ReactNode;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-black/[0.09] bg-white shadow-[0_1px_2px_rgba(14,14,14,0.04)]">
+    <section
+      className={`flex flex-col overflow-hidden rounded-2xl border border-black/[0.09] bg-white shadow-[0_1px_2px_rgba(14,14,14,0.04)] ${className}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] px-5 py-4">
         <div>
           <h2 className="font-serif text-lg tracking-tight text-ink">{title}</h2>
@@ -36,8 +34,20 @@ function Panel({
         </div>
         {right}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="flex-1 p-5">{children}</div>
     </section>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-black/[0.09] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(14,14,14,0.04)]">
+      <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink/50">{label}</p>
+      <div className="mt-2">
+        <p className="tabular font-serif text-2xl tracking-tight text-ink">{value}</p>
+        {sub ? <p className="mt-0.5 text-[11.5px] text-ink/55">{sub}</p> : null}
+      </div>
+    </div>
   );
 }
 
@@ -55,31 +65,46 @@ function Pill({ tone, children }: { tone: "ok" | "wait" | "off"; children: React
   );
 }
 
-const FIELD =
-  "h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10";
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-xl border border-black/[0.07] bg-[#F8F7F4] p-5">
+      <p className="text-sm font-semibold text-ink">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-ink/65">{body}</p>
+    </div>
+  );
+}
 
 export function PartnerRoom({
   metrics,
   onSignAgreement,
   onSaveBank,
   onRequestPayout,
+  onSaveOnboarding,
 }: {
   metrics: AccountPartnerMetrics;
   onSignAgreement?: (formData: FormData) => Promise<void>;
   onSaveBank?: (formData: FormData) => Promise<void>;
   onRequestPayout?: (amountRands: number, method: "store_credit" | "bank") => Promise<void>;
+  onSaveOnboarding?: (formData: FormData) => Promise<void>;
 }) {
-  const { affiliate, agreement, bankSummary } = metrics;
+  const { affiliate, agreement, bankSummary, onboarding } = metrics;
   const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState<"" | "sign" | "bank" | "payout">("");
+  const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [bankOpen, setBankOpen] = useState(false);
-  const [confirmBank, setConfirmBank] = useState(false);
-  const [method, setMethod] = useState<"store_credit" | "bank">("store_credit");
+  const [method, setMethod] = useState<"store_credit" | "bank">(
+    onboarding.preferredPayout ?? "store_credit",
+  );
   const [amountRands, setAmountRands] = useState(
     Math.max(50, Math.floor(metrics.availableToRequestCents / 100)),
   );
+  const [ownAccount, setOwnAccount] = useState(false);
+  const [differentHolder, setDifferentHolder] = useState(false);
+  const [accountName, setAccountName] = useState(bankSummary?.accountName ?? "");
+
+  // Onboarding is a gate: no hub until the agreement is signed.
+  const ready = metrics.agreementSigned;
 
   const shareUrl = `https://onebodytemple.co.za/shop?ref=${affiliate.code}`;
   const conversionPct =
@@ -87,9 +112,13 @@ export function PartnerRoom({
   const bonusRands = method === "store_credit" ? Math.round(amountRands * 0.1) : 0;
   const maxRands = Math.floor(metrics.availableToRequestCents / 100);
   const canPayout =
-    metrics.agreementSigned &&
+    ready &&
     metrics.availableToRequestCents >= 5_000 &&
     (method === "store_credit" || Boolean(bankSummary));
+  const holderDiffers =
+    accountName.trim().length > 1 &&
+    (agreement?.signedName ?? "").trim().length > 1 &&
+    accountName.trim().toLowerCase() !== (agreement?.signedName ?? "").trim().toLowerCase();
 
   async function copy(text: string) {
     try {
@@ -101,17 +130,14 @@ export function PartnerRoom({
     }
   }
 
-  async function run(kind: "sign" | "bank" | "payout", task: () => Promise<void>, ok: string) {
+  async function run(kind: string, task: () => Promise<void>, ok: string) {
     setBusy(kind);
     setError("");
     setNotice("");
     try {
       await task();
       setNotice(ok);
-      if (kind === "bank") {
-        setConfirmBank(false);
-        setBankOpen(false);
-      }
+      if (kind === "bank") setBankOpen(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That did not save");
     } finally {
@@ -119,13 +145,33 @@ export function PartnerRoom({
     }
   }
 
+  if (!ready) {
+    return (
+      <PartnerOnboarding
+        metrics={metrics}
+        onSaveOnboarding={onSaveOnboarding}
+        onSignAgreement={onSignAgreement}
+        onSaveBank={onSaveBank}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-3xl tracking-tight text-ink sm:text-4xl">Partner</h1>
-        <p className="mt-1 text-sm text-ink/65">
-          Your code, what it earns, and where the money goes. Everything is on this page.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-3xl tracking-tight text-ink sm:text-4xl">Partner</h1>
+          <p className="mt-1 text-sm text-ink/65">
+            Your code, what it earns, and where the money goes.
+          </p>
+        </div>
+        <Link
+          href="/account?section=support&topic=Partner%20support"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-black/15 px-4 text-xs font-semibold text-ink transition hover:bg-bone"
+        >
+          <span>Partner support</span>
+          <span aria-hidden>↗</span>
+        </Link>
       </div>
 
       {notice ? (
@@ -139,6 +185,7 @@ export function PartnerRoom({
         </p>
       ) : null}
 
+      {/* HEADER BAND */}
       <section
         className="relative overflow-hidden rounded-3xl p-6 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_20px_38px_-16px_rgba(14,14,14,0.42)] sm:p-8"
         style={{
@@ -164,7 +211,7 @@ export function PartnerRoom({
             {copied ? "Link copied" : "Copy share link"}
           </button>
         </div>
-        <div className="relative mt-6 grid grid-cols-2 gap-3 border-t border-white/14 pt-4 sm:grid-cols-4">
+        <div className="relative mt-6 grid grid-cols-2 gap-4 border-t border-white/14 pt-4 sm:grid-cols-4">
           <div>
             <span className="block text-[11px] text-white/60">Available to request</span>
             <span className="tabular mt-0.5 block text-sm font-semibold text-white">
@@ -185,85 +232,91 @@ export function PartnerRoom({
           </div>
           <div>
             <span className="block text-[11px] text-white/60">Agreement</span>
-            <span className="mt-0.5 block text-sm font-semibold text-white">
-              {metrics.agreementSigned ? "Signed" : "Signature needed"}
-            </span>
+            <span className="mt-0.5 block text-sm font-semibold text-white">Signed</span>
           </div>
         </div>
       </section>
 
+      {/* METRIC ROW */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat
+        <Tile
           label="Referred visits"
           value={String(metrics.referredVisits)}
           sub={conversionPct === null ? "No visits yet" : `${conversionPct}% became paid orders`}
         />
-        <Stat label="Paid orders" value={String(metrics.paidOrders)} sub={`${metrics.waitingOrders} awaiting payment`} />
-        <Stat
+        <Tile
+          label="Paid orders"
+          value={String(metrics.paidOrders)}
+          sub={`${metrics.waitingOrders} awaiting payment`}
+        />
+        <Tile
           label="Commission on paid"
           value={formatCents(metrics.commissionCents)}
           sub={`${affiliate.commissionPercent}% of attributed revenue`}
         />
-        <Stat label="Pending payout" value={formatCents(metrics.pendingPayoutCents)} sub="awaiting desk approval" />
+        <Tile
+          label="Pending payout"
+          value={formatCents(metrics.pendingPayoutCents)}
+          sub="awaiting desk approval"
+        />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <Panel title="Attributed revenue" sub="Last 30 days of paid orders using your code.">
-            <RevenueBandChart data={metrics.byDay} hasPrevious={false} />
-          </Panel>
-        </div>
-        <div className="lg:col-span-5">
-          <Panel title="From visit to delivery" sub="How far the people you refer go.">
-            <FunnelChart steps={metrics.funnel} />
-          </Panel>
-        </div>
+      {/* CHART BAND */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <Band title="Attributed revenue" sub="Last 30 days of paid orders using your code." className="lg:col-span-7">
+          <RevenueBandChart data={metrics.byDay} hasPrevious={false} />
+        </Band>
+        <Band title="From visit to delivery" sub="How far the people you refer go." className="lg:col-span-5">
+          <FunnelChart steps={metrics.funnel} />
+        </Band>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-6">
-          <Panel
+      {/* TWO-COLUMN BODY */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div className="flex flex-col gap-5 lg:col-span-6">
+          <Band
             title="Partner agreement"
-            sub={`Version ${AGREEMENT_VERSION}`}
-            right={agreement ? <Pill tone="ok">Signed</Pill> : <Pill tone="wait">Signature required</Pill>}
+            sub={agreement ? `Version ${agreement.version}` : undefined}
+            right={<Pill tone="ok">Signed</Pill>}
           >
-            <p className="rounded-xl bg-[#F8F7F4] p-3.5 text-xs leading-6 text-ink/70">{AGREEMENT_TEXT}</p>
-            <p className="mt-2 break-all font-mono text-[10.5px] text-ink/45">SHA-256: {AGREEMENT_HASH}</p>
-
             {agreement ? (
-              <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[13px] text-[#166534]">
-                Signed by <strong>{agreement.signedName}</strong> on {formatDateTime(agreement.signedAt)}
+              <div className="space-y-4">
+                <p className="rounded-xl bg-[#F8F7F4] p-4 text-xs leading-6 text-ink/75">
+                  {agreement.documentText ?? "The signed terms are stored on your record."}
+                </p>
+                <dl className="grid gap-3 rounded-xl bg-[#F8F7F4] p-4 text-xs sm:grid-cols-2">
+                  <div>
+                    <dt className="text-ink/50">Signed by</dt>
+                    <dd className="mt-0.5 font-medium text-ink">{agreement.signatureText}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink/50">Signed on</dt>
+                    <dd className="tabular mt-0.5 font-medium text-ink">{formatDateTime(agreement.signedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink/50">Email confirmed</dt>
+                    <dd className="mt-0.5 font-medium text-ink">{agreement.email ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink/50">IP address</dt>
+                    <dd className="tabular mt-0.5 font-medium text-ink">{agreement.ip}</dd>
+                  </div>
+                </dl>
+                <p className="break-all font-mono text-[10.5px] text-ink/45">
+                  SHA-256: {agreement.documentHash}
+                </p>
               </div>
-            ) : onSignAgreement ? (
-              <form
-                className="mt-4 space-y-3"
-                action={(formData) =>
-                  run("sign", () => onSignAgreement(formData), "Agreement signed.")
-                }
-              >
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-ink/70">Type your full legal name</span>
-                  <input name="signedName" required minLength={2} className={FIELD} placeholder="Full legal name" />
-                </label>
-                <button
-                  type="submit"
-                  disabled={busy !== ""}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-ink px-4 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-45 sm:w-auto"
-                >
-                  {busy === "sign" ? "Signing…" : "Sign agreement"}
-                </button>
-              </form>
             ) : null}
-          </Panel>
+          </Band>
 
-          <Panel
+          <Band
             title="Bank details"
             sub={bankSummary ? bankSummary.maskedAccount : "Not on file"}
             right={bankSummary ? <Pill tone="ok">Saved</Pill> : <Pill tone="off">Empty</Pill>}
           >
             {bankSummary && !bankOpen ? (
               <div className="space-y-3">
-                <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[#F8F7F4] p-3.5 text-xs">
+                <dl className="grid gap-3 rounded-xl bg-[#F8F7F4] p-4 text-xs sm:grid-cols-2">
                   <div>
                     <dt className="text-ink/50">Account holder</dt>
                     <dd className="mt-0.5 font-medium text-ink">{bankSummary.accountName}</dd>
@@ -293,22 +346,14 @@ export function PartnerRoom({
                 </button>
               </div>
             ) : onSaveBank ? (
-              <form
-                className="space-y-3"
-                action={(formData) => {
-                  if (!confirmBank && bankSummary) {
-                    setConfirmBank(true);
-                    return;
-                  }
-                  return run("bank", () => onSaveBank(formData), "Bank details saved.");
-                }}
-              >
+              <form className="space-y-4" action={(formData) => run("bank", () => onSaveBank(formData), "Bank details saved.")}>
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-ink/70">Account holder</span>
+                  <span className="text-xs font-medium text-ink/70">Account holder name</span>
                   <input
                     name="accountName"
                     required
-                    defaultValue={bankSummary?.accountName ?? affiliate.name}
+                    value={accountName}
+                    onChange={(event) => setAccountName(event.target.value)}
                     className={FIELD}
                   />
                 </label>
@@ -330,7 +375,7 @@ export function PartnerRoom({
                       required
                       defaultValue={bankSummary?.branchCode ?? ""}
                       placeholder="250655"
-                      className={FIELD}
+                      className={`${FIELD} tabular`}
                     />
                   </label>
                 </div>
@@ -345,28 +390,42 @@ export function PartnerRoom({
                     className={`${FIELD} tabular`}
                   />
                 </label>
-
-                {confirmBank ? (
-                  <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E]">
-                    This replaces where your payouts go. Press Save again to confirm.
-                  </p>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-black/12 px-3.5 py-3 text-sm">
+                  <input
+                    type="checkbox"
+                    name="ownAccount"
+                    checked={ownAccount}
+                    onChange={(event) => setOwnAccount(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#0E0E0E]"
+                  />
+                  <span className="text-ink/85">This account is mine, or I am authorised to use it.</span>
+                </label>
+                {holderDiffers ? (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-sm">
+                    <input
+                      type="checkbox"
+                      name="differentHolderConfirmed"
+                      checked={differentHolder}
+                      onChange={(event) => setDifferentHolder(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-[#0E0E0E]"
+                    />
+                    <span className="text-[#92400E]">
+                      The holder differs from my signed name. I confirm I am authorised to use this account.
+                    </span>
+                  </label>
                 ) : null}
-
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="submit"
-                    disabled={busy !== ""}
-                    className="inline-flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-45"
+                    disabled={busy !== "" || !ownAccount || (holderDiffers && !differentHolder)}
+                    className="inline-flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    {busy === "bank" ? "Saving…" : confirmBank ? "Confirm and save" : "Save bank details"}
+                    {busy === "bank" ? "Saving…" : "Save bank details"}
                   </button>
                   {bankSummary ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        setBankOpen(false);
-                        setConfirmBank(false);
-                      }}
+                      onClick={() => setBankOpen(false)}
                       className="inline-flex h-11 items-center rounded-xl px-3 text-xs font-semibold text-ink/60 hover:bg-bone"
                     >
                       Cancel
@@ -375,11 +434,11 @@ export function PartnerRoom({
                 </div>
               </form>
             ) : null}
-          </Panel>
+          </Band>
         </div>
 
-        <div className="space-y-6 lg:col-span-6">
-          <Panel title="Request a payout" sub="Minimum R50. The desk approves each request.">
+        <div className="flex flex-col gap-5 lg:col-span-6">
+          <Band title="Request a payout" sub="Minimum R50. The desk approves each request.">
             <div className="grid grid-cols-2 gap-2">
               {(["store_credit", "bank"] as const).map((option) => (
                 <button
@@ -435,11 +494,7 @@ export function PartnerRoom({
                 : "Bank payouts settle in ZAR to the account saved here once the desk approves."}
             </p>
 
-            {!metrics.agreementSigned ? (
-              <p className="mt-3 rounded-xl bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E]">
-                Sign the partner agreement first.
-              </p>
-            ) : method === "bank" && !bankSummary ? (
+            {method === "bank" && !bankSummary ? (
               <p className="mt-3 rounded-xl bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E]">
                 Save your bank details first.
               </p>
@@ -457,14 +512,14 @@ export function PartnerRoom({
               {busy === "payout" ? "Submitting…" : "Submit payout request"}
             </button>
             <p className="mt-2 text-[11.5px] text-ink/55">
-              Available to request: {formatCents(metrics.availableToRequestCents)}. Payouts are approved by the
-              desk, then sent to the account above.
+              Available: {formatCents(metrics.availableToRequestCents)}. Requested payouts are reviewed by the desk,
+              then sent.
             </p>
-          </Panel>
+          </Band>
 
-          <Panel title="Payout requests" sub={`${metrics.payouts.length} total`}>
+          <Band title="Payout requests" sub={`${metrics.payouts.length} total`}>
             {metrics.payouts.length === 0 ? (
-              <p className="text-sm text-ink/60">No payout requests yet.</p>
+              <Empty title="No payout requests yet" body="Request a payout once your balance reaches R50." />
             ) : (
               <ul className="divide-y divide-black/[0.07]">
                 {metrics.payouts.map((payout) => (
@@ -476,7 +531,9 @@ export function PartnerRoom({
                           {payout.method === "store_credit" ? "Store credit" : "Bank"}
                         </span>
                       </p>
-                      <p className="tabular text-[11.5px] text-ink/55">Requested {formatDateTime(payout.createdAt)}</p>
+                      <p className="tabular text-[11.5px] text-ink/55">
+                        Requested {formatDateTime(payout.createdAt)}
+                      </p>
                       {payout.reason ? <p className="mt-0.5 text-[11.5px] text-[#991B1B]">{payout.reason}</p> : null}
                       {payout.proofUrl ? (
                         <a
@@ -496,83 +553,115 @@ export function PartnerRoom({
                 ))}
               </ul>
             )}
-          </Panel>
+          </Band>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <Panel title="Top pieces" sub="What your referrals buy.">
-            {metrics.topProducts.length === 0 ? (
-              <p className="text-sm text-ink/60">No attributed orders yet. Share your link to start.</p>
-            ) : (
-              <ul className="divide-y divide-black/[0.07]">
-                {metrics.topProducts.map((product) => (
-                  <li key={product.slug} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-ink">{product.name}</p>
-                      <p className="tabular text-xs text-ink/60">
-                        {product.units} {product.units === 1 ? "piece" : "pieces"}
-                      </p>
-                    </div>
-                    <p className="tabular shrink-0 font-serif text-base text-ink">{formatCents(product.cents)}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
+      {/* LEDGER + TOP PIECES */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <Band title="Top pieces" sub="What your referrals buy." className="lg:col-span-5">
+          {metrics.topProducts.length === 0 ? (
+            <Empty title="No attributed orders yet" body="Share your link and the first attributed sale will appear here." />
+          ) : (
+            <ul className="divide-y divide-black/[0.07]">
+              {metrics.topProducts.map((product) => (
+                <li key={product.slug} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">{product.name}</p>
+                    <p className="tabular text-xs text-ink/60">
+                      {product.units} {product.units === 1 ? "piece" : "pieces"}
+                    </p>
+                  </div>
+                  <p className="tabular shrink-0 font-serif text-base text-ink">{formatCents(product.cents)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Band>
 
-        <div className="lg:col-span-7">
-          <Panel title="Commission ledger" sub="Every credit and payout, in order.">
-            {metrics.ledger.length === 0 ? (
-              <p className="text-sm text-ink/60">Nothing earned yet.</p>
-            ) : (
-              <ul className="divide-y divide-black/[0.07]">
-                {metrics.ledger.slice(0, 20).map((entry) => (
-                  <li key={entry._id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ink">{entry.note ?? entry.type}</p>
-                      <p className="tabular text-[11.5px] text-ink/55">{formatShortDate(entry.createdAt)}</p>
-                    </div>
-                    <div className="tabular text-right">
-                      <p className={entry.amountCents >= 0 ? "text-sm font-semibold text-[#166534]" : "text-sm font-semibold text-ink"}>
-                        {entry.amountCents >= 0 ? `+${formatCents(entry.amountCents)}` : formatCents(entry.amountCents)}
-                      </p>
-                      <p className="text-[11px] text-ink/55">Balance {formatCents(entry.balanceCents)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
+        <Band title="Commission ledger" sub="Every credit and payout, newest first." className="lg:col-span-7">
+          {metrics.ledger.length === 0 ? (
+            <Empty title="Nothing earned yet" body="Commission lands here once a referred order is paid." />
+          ) : (
+            <ul className="divide-y divide-black/[0.07]">
+              {metrics.ledger.slice(0, 20).map((entry) => (
+                <li key={entry._id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{entry.note ?? entry.type}</p>
+                    <p className="tabular text-[11.5px] text-ink/55">{formatShortDate(entry.createdAt)}</p>
+                  </div>
+                  <div className="tabular text-right">
+                    <p className={entry.amountCents >= 0 ? "text-sm font-semibold text-[#166534]" : "text-sm font-semibold text-ink"}>
+                      {entry.amountCents >= 0 ? `+${formatCents(entry.amountCents)}` : formatCents(entry.amountCents)}
+                    </p>
+                    <p className="text-[11px] text-ink/55">Balance {formatCents(entry.balanceCents)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Band>
       </div>
 
-      <Panel title="Recent attributed orders" sub="Buyer details are never shown.">
+      {/* ORDERS BAND */}
+      <Band title="Recent attributed orders" sub="Buyer details are never shown.">
         {metrics.recentOrders.length === 0 ? (
-          <p className="text-sm text-ink/60">
-            When someone buys with your code and the payment clears, the order lands here.
-          </p>
+          <Empty
+            title="Nothing attributed yet"
+            body="When someone buys with your code and the payment clears, the order lands here."
+          />
         ) : (
-          <ul className="divide-y divide-black/[0.07]">
-            {metrics.recentOrders.map((order) => (
-              <li key={order._id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="font-mono text-[13px] font-semibold text-ink">{order.reference ?? "Order"}</p>
-                  <p className="tabular text-xs text-ink/60">
-                    {formatShortDate(order.createdAt)} · {order.units} {order.units === 1 ? "piece" : "pieces"}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="tabular font-serif text-base text-ink">{formatCents(order.cents)}</p>
-                  <p className="tabular text-[11px] text-[#166534]">+{formatCents(order.commissionCents)} commission</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] border-collapse">
+              <thead>
+                <tr className="border-b border-black/[0.08]">
+                  <th scope="col" className="pb-2.5 text-left text-[11.5px] font-semibold text-ink/55">Order</th>
+                  <th scope="col" className="pb-2.5 text-left text-[11.5px] font-semibold text-ink/55">Date</th>
+                  <th scope="col" className="pb-2.5 text-right text-[11.5px] font-semibold text-ink/55">Pieces</th>
+                  <th scope="col" className="pb-2.5 text-right text-[11.5px] font-semibold text-ink/55">Value</th>
+                  <th scope="col" className="pb-2.5 text-right text-[11.5px] font-semibold text-ink/55">Commission</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.07]">
+                {metrics.recentOrders.map((order) => (
+                  <tr key={order._id}>
+                    <td className="py-3 font-mono text-[13px] font-semibold text-ink">{order.reference ?? "Order"}</td>
+                    <td className="tabular py-3 text-xs text-ink/60">{formatShortDate(order.createdAt)}</td>
+                    <td className="tabular py-3 text-right text-[13px] text-ink">{order.units}</td>
+                    <td className="tabular py-3 text-right text-[13px] font-semibold text-ink">
+                      {formatCents(order.cents)}
+                    </td>
+                    <td className="tabular py-3 text-right text-[13px] font-semibold text-[#166534]">
+                      +{formatCents(order.commissionCents)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Panel>
+      </Band>
+
+      {/* SUPPORT TIER */}
+      <Band title="Partner support" sub="Your code routes you to the partner queue.">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-ink/75">
+              Quote <span className="font-mono font-semibold text-ink">{affiliate.code}</span> in any
+              message and it reaches the partner queue at the desk.
+            </p>
+            <p className="mt-1 text-xs text-ink/55">
+              Use it for payouts, your code, or anything that would help you sell more.
+            </p>
+          </div>
+          <Link
+            href="/account?section=support&topic=Partner%20support"
+            className="inline-flex h-11 items-center rounded-xl bg-ink px-5 text-sm font-semibold text-white transition hover:bg-black"
+          >
+            Open partner support
+          </Link>
+        </div>
+      </Band>
     </div>
   );
 }

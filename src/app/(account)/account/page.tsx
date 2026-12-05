@@ -19,7 +19,7 @@ import {
 } from "@/components/account/types";
 import { getAllProducts } from "@/data/products";
 import { formatCents } from "@/lib/format";
-import { AGREEMENT_HASH, AGREEMENT_VERSION } from "@/lib/partner-agreement";
+import { AGREEMENT_HASH, AGREEMENT_TEXT, AGREEMENT_VERSION } from "@/lib/partner-agreement";
 import { withLivePrices } from "@/lib/live-catalog";
 import { loyaltyWord } from "@/lib/loyalty";
 
@@ -295,12 +295,18 @@ export default async function AccountHome({
     const session = await auth();
     if (!session.userId) return;
     const rawOrderId = String(formData.get("orderId") ?? "").trim();
+    // A partner opening a thread from the Partner room carries their code, so
+    // the desk can route it to the partner queue. The code is resolved
+    // server-side from their own profile, never trusted from the form.
+    const partnerCode = partnerMetrics?.affiliate.code;
+    const subject = String(formData.get("subject") ?? "").trim();
     await fetchMutation(api.desk.openTicket, {
       userId: session.userId,
       email: String(formData.get("email") ?? "").trim(),
-      subject: String(formData.get("subject") ?? "").trim(),
+      subject,
       body: String(formData.get("body") ?? "").trim(),
       orderId: rawOrderId ? (rawOrderId as Id<"orders">) : undefined,
+      affiliateCode: subject.toLowerCase().startsWith("partner") ? partnerCode : undefined,
     });
     revalidatePath("/account");
   }
@@ -353,6 +359,27 @@ export default async function AccountHome({
 
   // Partner actions. The mutations resolve the affiliate from the signed-in
   // userId, so nothing here can act on another partner's profile.
+  async function savePartnerOnboarding(formData: FormData) {
+    "use server";
+    const session = await auth();
+    if (!session.userId) return;
+    const step = String(formData.get("step") ?? "");
+    if (step !== "how_it_works" && step !== "preferences") return;
+    await fetchMutation(api.desk.savePartnerOnboarding, {
+      userId: session.userId,
+      step,
+      ...(step === "preferences"
+        ? {
+            preferredPayout:
+              formData.get("preferredPayout") === "bank" ? "bank" : "store_credit",
+            marketingContact: formData.get("marketingContact") === "on",
+            publicNameAllowed: formData.get("publicNameAllowed") === "on",
+          }
+        : {}),
+    });
+    revalidatePath("/account");
+  }
+
   async function signPartnerAgreement(formData: FormData) {
     "use server";
     const session = await auth();
@@ -365,9 +392,13 @@ export default async function AccountHome({
     await fetchMutation(api.desk.signAffiliateAgreement, {
       userId: session.userId,
       signedName: String(formData.get("signedName") ?? ""),
+      confirmedEmail: String(formData.get("confirmedEmail") ?? ""),
+      consentAccepted: formData.getAll("consent").map(String),
       documentHash: AGREEMENT_HASH,
+      documentText: AGREEMENT_TEXT,
       version: AGREEMENT_VERSION,
       ip,
+      userAgent: hdrs.get("user-agent") ?? undefined,
     });
     revalidatePath("/account");
   }
@@ -382,6 +413,8 @@ export default async function AccountHome({
       bankName: String(formData.get("bankName") ?? ""),
       accountNumber: String(formData.get("accountNumber") ?? ""),
       branchCode: String(formData.get("branchCode") ?? ""),
+      ownAccount: formData.get("ownAccount") === "on",
+      differentHolderConfirmed: formData.get("differentHolderConfirmed") === "on",
     });
     revalidatePath("/account");
   }
@@ -426,6 +459,7 @@ export default async function AccountHome({
         onSignPartnerAgreement={signPartnerAgreement}
         onSavePartnerBank={savePartnerBank}
         onRequestPartnerPayout={requestPartnerPayout}
+        onSavePartnerOnboarding={savePartnerOnboarding}
         onSaveProfile={saveProfile}        onToggleNewsletter={toggleNewsletter}
         onCreateTicket={sendMessage}
         onReplyTicket={replyThread}

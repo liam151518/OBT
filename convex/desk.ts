@@ -4,6 +4,40 @@ import { assertStaffOrMachine, isRecognised, requirePartner } from "./lib/staff"
 
 const secret = { secret: v.string() };
 
+/** Consent clauses, mirrored from src/lib/partner-agreement.ts. */
+const CONSENT_IDS = [
+  "read_terms",
+  "paid_orders_only",
+  "own_bank_account",
+  "payouts_approved",
+];
+
+/** Onboarding steps, in the order a partner must complete them. */
+const ONBOARDING_STEPS = ["how_it_works", "preferences", "sign", "bank"];
+
+async function onboardingFor(ctx: { db: any }, affiliateId: string) {
+  return await ctx.db
+    .query("affiliateOnboarding")
+    .withIndex("by_affiliate", (q: any) => q.eq("affiliateId", affiliateId))
+    .unique();
+}
+
+/** Adds a step to the partner's onboarding record, creating it if needed. */
+async function markOnboardingStep(ctx: { db: any }, affiliateId: string, step: string) {
+  const now = Date.now();
+  const existing = await onboardingFor(ctx, affiliateId);
+  if (!existing) {
+    await ctx.db.insert("affiliateOnboarding", {
+      affiliateId,
+      steps: [step],
+      updatedAt: now,
+    });
+    return;
+  }
+  if (existing.steps.includes(step)) return;
+  await ctx.db.patch(existing._id, { steps: [...existing.steps, step], updatedAt: now });
+}
+
 export const counts = query({
   args: secret,
   handler: async (ctx, args) => {
@@ -84,7 +118,7 @@ export const partnerPortalForUser = query({
     const affiliate = affiliates.find((item) => item.email.trim().toLowerCase() === email);
     if (!affiliate) return null;
 
-    const [agreements, attributions, orders, lines, ledger, payouts, events, banks] = await Promise.all([
+    const [agreements, attributions, orders, lines, ledger, payouts, events, banks, onboarding] = await Promise.all([
       ctx.db
         .query("affiliateAgreements")
         .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
@@ -102,6 +136,7 @@ export const partnerPortalForUser = query({
         .query("affiliateBankDetails")
         .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
         .collect(),
+      onboardingFor(ctx, affiliate._id),
     ]);
 
     const orderMap = new Map(orders.map((order) => [order._id, order]));
@@ -236,8 +271,23 @@ export const partnerPortalForUser = query({
             signedName: agreements[0].signedName,
             signedAt: agreements[0].signedAt,
             documentHash: agreements[0].documentHash,
+            documentText: agreements[0].documentText ?? null,
+            signatureText: agreements[0].signatureText ?? agreements[0].signedName,
+            email: agreements[0].email ?? null,
+            ip: agreements[0].ip,
+            userAgent: agreements[0].userAgent ?? null,
+            identityMethod: agreements[0].identityMethod ?? null,
+            consentAccepted: agreements[0].consentAccepted ?? [],
           }
         : null,
+      onboarding: {
+        steps: onboarding?.steps ?? [],
+        acknowledgedAt: onboarding?.acknowledgedAt ?? null,
+        preferredPayout: onboarding?.preferredPayout ?? null,
+        marketingContact: onboarding?.marketingContact ?? null,
+        publicNameAllowed: onboarding?.publicNameAllowed ?? null,
+        completedAt: onboarding?.completedAt ?? null,
+      },
       // Raw account digits never leave this query.
       bankSummary: banks[0]
         ? {
@@ -809,6 +859,8 @@ export const openTicket = mutation({
     subject: v.string(),
     body: v.string(),
     orderId: v.optional(v.id("orders")),
+    /** Set by the Partner room so the desk can filter partner threads. */
+    affiliateCode: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -825,6 +877,7 @@ export const openTicket = mutation({
       orderId: args.orderId,
       email: args.email,
       subject: args.subject.trim(),
+      affiliateCode: args.affiliateCode?.trim().toUpperCase() || undefined,
       status: "open",
       createdAt: now,
       updatedAt: now,
@@ -1475,25 +1528,117 @@ export const partnerByEmail = query({
   },
 });
 
+/**
+ * Records that the partner read the walkthrough and saved their preferences.
+ * Preferences are the opt-in / opt-out choices shown during onboarding.
+ */
+export const savePartnerOnboarding = mutation({
+  args: {
+    userId: v.string(),
+    step: v.union(v.literal("how_it_works"), v.literal("preferences")),
+    preferredPayout: v.optional(v.union(v.literal("store_credit"), v.literal("bank"))),
+    marketingContact: v.optional(v.boolean()),
+    publicNameAllowed: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const affiliate = await requirePartner(ctx, args.userId);
+    const now = Date.now();
+    const existing = await onboardingFor(ctx, affiliate._id);
+    const steps = existing?.steps.includes(args.step)
+      ? existing.steps
+      : [...(existing?.steps ?? []), args.step];
+
+    if (!existing) {
+      await ctx.db.insert("affiliateOnboarding", {
+        affiliateId: affiliate._id,
+        steps,
+        ...(args.step === "how_it_works" ? { acknowledgedAt: now } : {}),
+        ...(args.step === "preferences"
+          ? {
+              preferredPayout: args.preferredPayout,
+              marketingContact: args.marketingContact,
+              publicNameAllowed: args.publicNameAllowed,
+              preferencesAt: now,
+            }
+          : {}),
+        updatedAt: now,
+      });
+      return { steps };
+    }
+
+    await ctx.db.patch(existing._id, {
+      steps,
+      ...(args.step === "how_it_works" && !existing.acknowledgedAt
+        ? { acknowledgedAt: now }
+        : {}),
+      ...(args.step === "preferences"
+        ? {
+            preferredPayout: args.preferredPayout,
+            marketingContact: args.marketingContact,
+            publicNameAllowed: args.publicNameAllowed,
+            preferencesAt: now,
+          }
+        : {}),
+      updatedAt: now,
+    });
+    return { steps };
+  },
+});
+
 export const signAffiliateAgreement = mutation({
   args: {
     userId: v.string(),
     signedName: v.string(),
     documentHash: v.string(),
+    documentText: v.string(),
     version: v.string(),
     ip: v.string(),
+    userAgent: v.optional(v.string()),
+    /** Every consent clause id the partner ticked. */
+    consentAccepted: v.array(v.string()),
+    /** The account email the partner typed to confirm their identity. */
+    confirmedEmail: v.string(),
   },
   handler: async (ctx, args) => {
     const affiliate = await requirePartner(ctx, args.userId);
-    if (args.signedName.trim().length < 2) throw new Error("Enter your full legal name");
-    return await ctx.db.insert("affiliateAgreements", {
+    const signatureText = args.signedName.trim();
+    if (signatureText.length < 2) throw new Error("Enter your full legal name");
+
+    // Consent must be complete. A partial list means a clause was never shown.
+    const missing = CONSENT_IDS.filter((id) => !args.consentAccepted.includes(id));
+    if (missing.length > 0) {
+      throw new Error("Tick every acknowledgement before signing");
+    }
+
+    // Identity: the typed email must match the partner's own address, so a
+    // signature cannot be recorded by someone who does not own the account.
+    const confirmed = args.confirmedEmail.trim().toLowerCase();
+    if (confirmed !== affiliate.email.trim().toLowerCase()) {
+      throw new Error("That email does not match your partner account");
+    }
+
+    const documentText = args.documentText.trim();
+    if (documentText.length < 50) throw new Error("The agreement text is missing");
+
+    const now = Date.now();
+    const agreementId = await ctx.db.insert("affiliateAgreements", {
       affiliateId: affiliate._id,
       documentHash: args.documentHash,
+      documentText,
       version: args.version,
-      signedName: args.signedName.trim(),
+      signedName: signatureText,
+      signatureText,
+      email: confirmed,
       ip: args.ip,
-      signedAt: Date.now(),
+      userAgent: args.userAgent,
+      identityMethod: "email_confirm",
+      identityVerifiedAt: now,
+      consentAccepted: CONSENT_IDS,
+      signedAt: now,
     });
+
+    await markOnboardingStep(ctx, affiliate._id, "sign");
+    return agreementId;
   },
 });
 
@@ -1504,21 +1649,55 @@ export const saveAffiliateBankDetails = mutation({
     bankName: v.string(),
     accountNumber: v.string(),
     branchCode: v.string(),
+    /** The partner confirms the account is theirs. */
+    ownAccount: v.boolean(),
+    /** Required when the holder name differs from the signed legal name. */
+    differentHolderConfirmed: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const affiliate = await requirePartner(ctx, args.userId);
+
+    // Bank details are only accepted after the agreement is signed, so a
+    // partner can never store where money goes before agreeing to terms.
+    const agreements = await ctx.db
+      .query("affiliateAgreements")
+      .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
+      .collect();
+    if (agreements.length === 0) {
+      throw new Error("Sign the partner agreement before adding bank details");
+    }
+    if (!args.ownAccount) {
+      throw new Error("Confirm the account is yours before saving");
+    }
+
+    const accountName = args.accountName.trim();
+    if (accountName.length < 2) throw new Error("Enter the account holder name");
+    const accountNumber = args.accountNumber.replace(/\s+/g, "");
+    if (accountNumber.length < 6) throw new Error("Enter the full account number");
+    if (!args.branchCode.trim()) throw new Error("Enter the branch code");
+
+    // A holder that differs from the signed name needs a second confirmation.
+    const signedName = agreements[0].signedName.trim().toLowerCase();
+    const holderDiffers = accountName.toLowerCase() !== signedName;
+    if (holderDiffers && !args.differentHolderConfirmed) {
+      throw new Error("The account holder differs from your signed name. Confirm that to continue.");
+    }
+
     const existing = await ctx.db
       .query("affiliateBankDetails")
       .withIndex("by_affiliate", (q) => q.eq("affiliateId", affiliate._id))
       .unique();
     const payload = {
       affiliateId: affiliate._id,
-      accountName: args.accountName.trim(),
+      accountName,
       bankName: args.bankName.trim(),
-      accountNumber: args.accountNumber.replace(/\s+/g, ""),
+      accountNumber,
       branchCode: args.branchCode.trim(),
+      ownAccount: true,
+      differentHolderConfirmed: holderDiffers ? true : undefined,
       updatedAt: Date.now(),
     };
+    await markOnboardingStep(ctx, affiliate._id, "bank");
     if (existing) {
       await ctx.db.patch(existing._id, payload);
       return existing._id;

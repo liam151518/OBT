@@ -81,7 +81,22 @@ export type AccountPartnerMetrics = {
     signedName: string;
     signedAt: number;
     documentHash: string;
+    documentText: string | null;
+    signatureText: string;
+    email: string | null;
+    ip: string;
+    userAgent: string | null;
+    identityMethod: string | null;
+    consentAccepted: string[];
   } | null;
+  onboarding: {
+    steps: string[];
+    acknowledgedAt: number | null;
+    preferredPayout: "store_credit" | "bank" | null;
+    marketingContact: boolean | null;
+    publicNameAllowed: boolean | null;
+    completedAt: number | null;
+  };
   bankSummary: {
     accountName: string;
     bankName: string;
